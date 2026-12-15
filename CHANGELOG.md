@@ -5,6 +5,28 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.7.0 — 2026-12-15
+
+- **Meldungen pro MR/Issue gebündelt:** eine Systemmeldung pro MR statt einer
+  pro Ereignis. Kommt etwas dazu, ersetzt sie die vorige und zeigt die zwei
+  neuesten Ereignisse plus „und N weitere“.
+- **Popup gruppiert:** der MR-Titel steht einmal, darunter höchstens zwei
+  Ereignisse. MRs, die auf dich warten (To-do: Review-Anfrage, Erwähnung, rote
+  Pipeline …), stehen oben, mit pinker Linie und kräftiger Zeile. Ein MR mit
+  nur einem Ereignis bleibt eine einfache Zeile: ein Link mit Titel, Text und
+  Zeit, ohne Einrückung.
+- Ein Klick, in der Systemmeldung, auf den Titel oder auf eine Zeile, öffnet
+  GitLab und erledigt den ganzen MR, nicht nur die eine Meldung. × entfernt die
+  ganze Gruppe.
+- Entwürfe der Varianten in `mockups/mr-gruppen.html` (nicht Teil der Extension).
+- **Alte To-dos kommen nicht mehr als „neu“:** Mit mehr als 500 offenen
+  To-dos rutschte nach dem Erledigen eines das nächste alte in die gelesenen
+  Seiten und ploppte auf. Neu ist jetzt nur, was nach der letzten Abfrage
+  angelegt wurde.
+- Wechsel der GitLab-Adresse: Die Freigabe für die alte Adresse wird auch
+  entzogen, wenn GitLab unter einem Unterpfad lief (`https://firma.de/gitlab`).
+- README-Screenshots zeigen das gruppierte Popup.
+
 ## 0.6.3 — 2026-11-17
 
 - To-dos „Pipeline fehlgeschlagen“, „lässt sich nicht mehr mergen“ und „aus

@@ -28,6 +28,7 @@ const I18N = {
     readyMr: "Ready for review in {path}",
     markedReady: "Marked as ready",
     burst: "{n} new events in GitLab",
+    andMore: "and {n} more",
     heldMsg: "Collected during your quiet time",
     err401: "Token invalid or expired. Please enter a new one in the settings.",
     err403: "No access. The token needs the read_api scope.",
@@ -129,6 +130,7 @@ const I18N = {
     readyMr: "Bereit für Review in {path}",
     markedReady: "Draft entfernt, bereit für Review",
     burst: "{n} neue Ereignisse in GitLab",
+    andMore: "und {n} weitere",
     heldMsg: "Gesammelt während deiner Ruhezeit",
     err401: "Token ungültig oder abgelaufen. Bitte in den Einstellungen neu eintragen.",
     err403: "Kein Zugriff. Der Token braucht den Bereich read_api.",
@@ -247,6 +249,17 @@ function globMatch(pattern, text) {
   }
   while (p[pi] === "*") pi++;
   return pi === p.length;
+}
+
+// Eine Gruppe pro MR/Issue: der Link ohne #… (ohne Link die Meldung selbst).
+// Systemmeldung, Popup und „Alle öffnen“ gruppieren alle hiermit.
+function groupKey(e) {
+  return (e.url || e.id).replace(/#.*$/, "");
+}
+
+// Was auf dich wartet (To-do), zuerst; sonst bleibt die Reihenfolge.
+function todoFirst(list) {
+  return list.filter((e) => e.todo).concat(list.filter((e) => !e.todo));
 }
 
 // importantLabels aus den Einstellungen -> Prüffunktion für einen Label-Namen.

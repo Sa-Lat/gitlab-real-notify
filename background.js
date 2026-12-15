@@ -419,12 +419,15 @@ async function pollNow() {
     const items = s.items || {};
     const events = [];
 
-    // 1. Todos
+    // 1. Todos. Neu heißt: unbekannte ID und nach der letzten Abfrage angelegt.
+    //    pages() liest höchstens 500; wer mehr offen hat und eins erledigt,
+    //    bekäme sonst das 501. (alte) als neu gemeldet.
     const known = new Set(s.todoIds || []);
     const todos = await pages(settings, "todos", { state: "pending" });
     for (const t of todos) {
       if (t.project && t.target) remember(items, t.project.id, kindOf(t.target_type), t.target.iid, started);
-      if (!first && !known.has(t.id) && !muted(t.author)) events.push(todoEvent(t));
+      const old = Date.parse(t.created_at) <= sinceMs; // ohne Datum zählt nur die ID
+      if (!first && !known.has(t.id) && !old && !muted(t.author)) events.push(todoEvent(t));
     }
 
     // 2. Threads, in denen du kommentiert hast. `after` ist tagesgenau und
@@ -576,18 +579,30 @@ async function pollNow() {
 
 // ---------- Melden ----------
 
-// Zeigt die schon gespeicherten Meldungen an. held: Ende der Ruhezeit,
-// so viele Meldungen sind ungelesen (die neuen eingerechnet).
+// Zeigt die schon gespeicherten Meldungen an, eine Systemmeldung pro MR/Issue.
+// Sie zählt alles Ungelesene dazu und ersetzt die vorige (gleiche ID).
+// held: Ende der Ruhezeit, so viele Meldungen sind ungelesen (die neuen eingerechnet).
 async function notify(stamped, at, held) {
   await updateBadge();
+  const keys = [...new Set(stamped.map(groupKey))];
   const n = held || stamped.length;
   if (!n) return;
 
   // Nach dem Standby oder der Ruhezeit kommt sonst eine Lawine — dann eine Sammelmeldung.
-  const shown = held || n > BURST_MAX
-    ? [{ id: "burst-" + at, title: tx("burst", { n }),
-         message: held ? tx("heldMsg") : stamped.slice(-3).map((e) => e.title).join("\n") }]
-    : stamped;
+  let shown;
+  if (held || keys.length > BURST_MAX) {
+    shown = [{ id: "burst-" + at, title: tx("burst", { n }),
+      message: held ? tx("heldMsg") : stamped.slice(-3).map((e) => e.title).join("\n") }];
+  } else {
+    const { history = [] } = await chrome.storage.local.get("history"); // neueste zuerst
+    shown = keys.map((k) => {
+      const all = history.filter((e) => !e.read && groupKey(e) === k);
+      const list = all.length ? all : stamped.filter((e) => groupKey(e) === k).reverse();
+      const lines = todoFirst(list).slice(0, 2).map((e) => e.message || e.title); // wie im Popup
+      if (list.length > 2) lines.push(tx("andMore", { n: list.length - 2 }));
+      return { id: "g:" + k, title: list[0].title, message: lines.join("\n") };
+    });
+  }
   for (const e of shown) {
     try {
       await chrome.notifications.create(e.id, {
@@ -619,14 +634,17 @@ async function setIcon(name) {
   }
 }
 
-// Klick auf eine Meldung (System oder Popup): Ziel öffnen, Meldung ist erledigt.
+// Klick auf eine Meldung (System oder Popup): Ziel öffnen. Damit ist der
+// ganze MR/Issue erledigt, nicht nur diese eine Meldung. Systemmeldungen
+// tragen die ID der Gruppe ("g:" + Link) und öffnen die neueste Meldung.
 async function openEvent(id) {
-  const { history = [] } = await chrome.storage.local.get("history");
-  const hit = history.find((e) => e.id === id);
+  const { history = [] } = await chrome.storage.local.get("history"); // neueste zuerst
+  const hit = id.startsWith("g:") ? history.find((e) => groupKey(e) === id.slice(2))
+    : history.find((e) => e.id === id);
   const url = hit ? hit.url : chrome.runtime.getURL("popup.html"); // Sammelmeldung -> Verlauf
   if (url) await chrome.tabs.create({ url });
-  if (hit) await dismiss([id]);
-  else try { await chrome.notifications.clear(id); } catch (e) { /* egal */ }
+  if (hit) await dismiss(history.filter((e) => groupKey(e) === groupKey(hit)).map((e) => e.id));
+  try { await chrome.notifications.clear(id); } catch (e) { /* egal */ }
 }
 
 // Alle Meldungen mit Link in Hintergrund-Tabs öffnen: ein Tab pro MR/Issue
@@ -639,7 +657,7 @@ async function openAll() {
   for (const e of history) {
     if (!e.url) continue;
     ids.push(e.id);
-    const base = e.url.replace(/#.*$/, "");
+    const base = groupKey(e);
     if (!urls.has(base)) urls.set(base, e.url);
   }
   for (const url of [...urls.values()].reverse()) await chrome.tabs.create({ url, active: false });
@@ -655,7 +673,9 @@ function dismiss(ids) {
     const drop = ids ? new Set(ids) : new Set(history.map((e) => e.id)); // ohne ids: alle
     await chrome.storage.local.set({ history: history.filter((e) => !drop.has(e.id)) });
     await updateBadge();
-    for (const id of drop) {
+    // Einzel-IDs: Meldungen aus Versionen vor der Gruppierung.
+    const groups = history.filter((e) => drop.has(e.id)).map((e) => "g:" + groupKey(e));
+    for (const id of new Set([...drop, ...groups])) {
       try { await chrome.notifications.clear(id); } catch (e) { /* schon weg */ }
     }
   });

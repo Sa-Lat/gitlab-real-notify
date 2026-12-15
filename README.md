@@ -49,6 +49,9 @@ days without activity) and the targets of your to-dos:
 
 Everything that happens on one MR between two checks becomes **one**
 notification, e.g. “Merged by Anna · approved by Ben · Anna added 2 commits”.
+Later events on the same MR or issue replace that pop-up instead of adding a
+second one: it shows the two newest unread events and “and N more”. Clicking
+it opens the newest one and clears the whole MR.
 
 **New MRs** (optional, in groups and projects you choose): non-draft MRs that
 appear for the first time, “New MR in team/app by Anna”, or, if they were
@@ -69,17 +72,21 @@ as “!” on the icon and as a message in the popup.
 
 ## The popup
 
-- **List of recent notifications** (up to 200), newest first. To-dos stand on
-  top, followed by a stronger divider. Unread ones are bold with a dot until
-  you open the popup again. The badge on the icon counts the unread ones.
+- **One entry per MR or issue** (up to 200 notifications), newest first: the
+  title once, below it at most two events and “and N more”. An MR with a
+  single event stays one plain row. MRs waiting for
+  you (a to-do: review request, mention, failed pipeline …) stand on top with a
+  pink line and the to-do in bold, followed by a stronger divider. Unread ones
+  are bold with a dot until you open the popup again. The badge on the icon
+  counts the unread notifications.
 - **Times** show when it happened in GitLab, not when it was checked, so a
   comment from 3 a.m. doesn't say “just now” in the morning. The tooltip has
   the exact time.
 - **Labels** of the MR or issue appear as small chips on one line; what doesn't
   fit is counted as “+N”. Your **important labels** are highlighted and always
   come first.
-- **Click** a notification to open it in GitLab (it leaves the list), **×**
-  removes it without opening.
+- **Click** the title or an event to open it in GitLab; the whole MR leaves
+  the list. **×** removes it without opening.
 - **Open all** opens every notification in a background tab, one per MR or
   issue, and takes them off the list.
 - **Clear done** asks GitLab and removes what needs nothing from you anymore:

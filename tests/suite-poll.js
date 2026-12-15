@@ -159,6 +159,13 @@ RN.suite("Todos", async (t) => {
   for (const k of Object.keys(h.notes)) delete h.notes[k];
   await h.api.poll();
   t.eq(shown(h).length, 0, "Schon gemeldetes Todo kommt nicht wieder");
+
+  // Mehr als 500 offen: nach dem Erledigen rutscht ein altes in die gelesenen Seiten.
+  h.gl.todos.push({ id: 3, action_name: "assigned", target_type: "Issue", created_at: "2026-01-05T10:00:00Z",
+    target: { iid: 4, title: "Uralt" }, project: { id: 11 }, author: h.other });
+  h.advance(60000);
+  await h.api.poll();
+  t.eq(shown(h).length, 0, "Altes Todo mit unbekannter ID kommt nicht als neu");
   h.dispose();
 });
 
@@ -794,5 +801,40 @@ RN.suite("Pipeline und Konflikt ohne eigenen Namen", async (t) => {
   t.eq(h.api.todoEvent(todo(2, "unmergeable")).message, "Can no longer be merged", "Konflikt: ohne Namen, groß geschrieben");
   t.eq(h.api.todoEvent(todo(3, "merge_train_removed")).message, "Was removed from the merge train", "Merge-Train: ohne Namen");
   t.eq(h.api.todoEvent(todo(4, "review_requested", { author: h.other })).message, "Anna requested your review", "Andere To-dos: mit Namen wie bisher");
+  h.dispose();
+});
+
+RN.suite("Eine Systemmeldung pro MR", async (t) => {
+  const h = await RN.loadBackground();
+  const mr = "https://gitlab.example.test/g/p/-/merge_requests/5";
+  h.state.history = [ // neueste zuerst
+    { id: "c", title: "!5 Login", message: "Ben approved", url: mr + "#note_3", at: 3, read: false },
+    { id: "b", title: "!5 Login", message: "Anna: Frage", url: mr + "#note_2", at: 2, read: false },
+    { id: "x", title: "!6 Export", message: "Merged", url: mr.replace("5", "6"), at: 2, read: false },
+    { id: "a", title: "!5 Login", message: "Anna: alt", url: mr + "#note_1", at: 1, read: false },
+    { id: "r", title: "!5 Login", message: "gelesen", url: mr + "#note_0", at: 0, read: true }
+  ];
+  await h.api.notify(h.state.history.slice(0, 2).reverse(), 9, 0);
+  t.eq(Object.keys(h.notes).join(), "g:" + mr, "Zwei neue Meldungen zum MR -> eine Systemmeldung");
+  t.eq(h.notes["g:" + mr].message, "Ben approved\nAnna: Frage\nand 1 more", "Neueste zuerst, Ungelesenes von vorher zählt mit");
+
+  await h.api.openEvent("g:" + mr);
+  t.eq(h.opened[0], mr + "#note_3", "Klick öffnet die neueste Meldung");
+  t.eq(h.state.history.map((e) => e.id).join(), "x", "und erledigt den ganzen MR, auch Gelesenes");
+  t.ok(!h.notes["g:" + mr], "Systemmeldung ist weg");
+
+  h.state.history.push({ id: "y", title: "!6 Export", message: "Kommentar", url: mr.replace("5", "6") + "#note_9", at: 3, read: false });
+  h.notes["g:" + mr.replace("5", "6")] = {};
+  await h.api.openEvent("x"); // Klick im Popup auf eine einzelne Zeile
+  t.eq(h.state.history.length, 0, "Klick auf eine Zeile erledigt ebenfalls den ganzen MR");
+  t.ok(!h.notes["g:" + mr.replace("5", "6")], "und räumt die Gruppen-Systemmeldung ab");
+
+  h.state.history = [ // Review-Anfrage ist die älteste, danach zwei Kommentare
+    { id: "k2", title: "!5 Login", message: "Carla: zwei", url: mr + "#note_8", at: 3, read: false },
+    { id: "k1", title: "!5 Login", message: "Ben: eins", url: mr + "#note_7", at: 2, read: false },
+    { id: "td", title: "!5 Login", message: "Anna bittet um dein Review", url: mr, at: 1, read: false, todo: true }
+  ];
+  await h.api.notify(h.state.history.slice().reverse(), 10, 0);
+  t.eq(h.notes["g:" + mr].message, "Anna bittet um dein Review\nCarla: zwei\nand 1 more", "To-do steht vorn, auch wenn es das älteste ist");
   h.dispose();
 });

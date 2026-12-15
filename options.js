@@ -269,10 +269,11 @@ saveBtn.addEventListener("click", async () => {
   renderMr();
   // Gespeichert ist die neue Adresse auch bei Fehler — Zugriff auf die alte
   // braucht es nicht mehr. Nur bei anderem Origin: Freigaben gelten pro Host,
-  // sonst fiele auch die neue weg.
-  const oldOrigin = cleanUrl(savedUrl) && new URL(savedUrl).origin;
-  if (oldOrigin && oldOrigin !== new URL(url).origin) {
-    try { await chrome.permissions.remove({ origins: [oldOrigin + "/*"] }); } catch (e) { /* egal */ }
+  // sonst fiele auch die neue weg. Entzogen wird dasselbe Muster wie
+  // angefragt (mit Pfad, falls GitLab unter einem Unterpfad läuft).
+  const oldUrl = cleanUrl(savedUrl);
+  if (oldUrl && new URL(oldUrl).origin !== new URL(url).origin) {
+    try { await chrome.permissions.remove({ origins: [oldUrl + "/*"] }); } catch (e) { /* egal */ }
   }
   savedUrl = url;
   if (res && res.ok) {

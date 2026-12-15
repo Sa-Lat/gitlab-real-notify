@@ -48,7 +48,7 @@ function fitLabels(row) {
 // Sofort aus der Liste nehmen, nicht erst auf den Service Worker warten.
 function drop(li) {
   li.remove();
-  const empty = !document.querySelector("#list li");
+  const empty = !document.querySelector("#list > li");
   document.getElementById("empty").hidden = !empty;
   document.getElementById("tools").hidden = empty;
 }
@@ -96,57 +96,123 @@ function render(status) {
   list.textContent = "";
   shownIds = status.history.map((e) => e.id);
   const hot = importantMatcher(status.importantLabels); // „workflow::*“ usw.
-  // To-dos (Review-Anfrage, Erwähnung, rote Pipeline …) warten auf dich: nach oben.
-  const ordered = status.history.filter((e) => e.todo).concat(status.history.filter((e) => !e.todo));
-  const firstRest = ordered.find((e) => !e.todo);
-  for (const e of ordered) {
+  // Eine Zeile pro MR/Issue (Link ohne #…), wie die Systemmeldung.
+  const groups = new Map();
+  for (const e of status.history) { // neueste zuerst
+    const k = groupKey(e);
+    groups.set(k, (groups.get(k) || []).concat(e));
+  }
+  // Was auf dich wartet (To-do: Review-Anfrage, Erwähnung, rote Pipeline …): nach oben.
+  const all = [...groups.values()];
+  const waits = (g) => g.some((e) => e.todo);
+  const ordered = all.filter(waits).concat(all.filter((g) => !waits(g)));
+  const firstRest = ordered.find((g) => !waits(g));
+  for (const g of ordered) {
     const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.className = "event" + (e.read ? "" : " unread");
-    a.href = e.url || "#";
-    // Titel ist einzeilig gekürzt; dazu die genaue Zeit.
-    a.title = e.title + (e.message ? "\n" + e.message : "") + "\n" + new Date(e.at).toLocaleString(L) +
-      (Array.isArray(e.labels) && e.labels.length ? "\n" + e.labels.join(", ") : "");
-    for (const [cls, text] of [["title", e.title], ["message", e.message], ["when", ago(e.at)]]) {
-      const div = document.createElement("div");
-      div.className = cls;
-      div.textContent = text;
-      a.appendChild(div);
-    }
-    if (e === firstRest && ordered[0].todo) li.className = "rest-start"; // Linie nach dem letzten To-do
-    // Labels leise hinter der Zeit; was nicht in die Zeile passt, wird abgeschnitten.
-    // Wichtige zuerst (auch bei Meldungen von vor der Einstellung) — fitLabels kürzt von hinten.
-    const labels = (Array.isArray(e.labels) ? e.labels : []).slice(0, 8).map(String);
-    labels.sort((x, y) => hot(y) - hot(x));
-    for (const name of labels) {
-      const chip = document.createElement("span");
-      chip.className = "label" + (hot(name) ? " hot" : "");
-      chip.textContent = chip.title = String(name);
-      a.lastChild.appendChild(chip);
-    }
-    a.addEventListener("click", (ev) => {
+    if (waits(g)) li.className = "waits";
+    if (g === firstRest && waits(ordered[0])) li.className = "rest-start"; // Linie nach dem letzten wartenden
+    const ids = g.map((e) => e.id);
+    const open = (e) => (ev) => {
       ev.preventDefault();
       drop(li);
-      chrome.runtime.sendMessage({ type: "open", id: e.id });
-    });
+      chrome.runtime.sendMessage({ type: "open", id: e.id }); // erledigt den ganzen MR
+    };
+
+    // Text und Zeit eines Ereignisses; Tooltip mit der genauen Zeit.
+    const when = (e) => (e.message || e.title) + "\n" + new Date(e.at).toLocaleString(L);
+    const fill = (el, e) => {
+      for (const [cls, text] of [["what", e.message || e.title], ["t", ago(e.at)]]) {
+        const span = document.createElement("span");
+        span.className = cls;
+        span.textContent = text;
+        el.appendChild(span);
+      }
+      return el;
+    };
+    // Nur ein Ereignis: keine Gruppe. Titel, Text und Zeit sind ein Link
+    // (ein Klick, ein Tab-Stopp), wie vor der Gruppierung.
+    const solo = g.length === 1;
+
+    const row = document.createElement("div");
+    row.className = "row";
+    const a = document.createElement("a");
+    a.className = "event" + (solo ? " solo" : "") + (g.some((e) => !e.read) ? " unread" : "");
+    a.href = g[0].url || "#";
+    const labels = (g.find((e) => Array.isArray(e.labels) && e.labels.length) || { labels: [] }).labels.slice(0, 8).map(String);
+    // Labels als letzte Zeile: fitLabels holt sie dort für das „+N“.
+    a.title = g[0].title + (solo ? "\n" + when(g[0]) : "") + (labels.length ? "\n" + labels.join(", ") : "");
+    const title = document.createElement("div");
+    title.className = "title";
+    title.textContent = g[0].title;
+    a.appendChild(title);
+    // Labels leise unter dem Titel; was nicht in die Zeile passt, wird abgeschnitten.
+    // Wichtige zuerst (auch bei Meldungen von vor der Einstellung) — fitLabels kürzt von hinten.
+    if (labels.length) {
+      const chips = document.createElement("div");
+      chips.className = "labels";
+      labels.sort((x, y) => hot(y) - hot(x));
+      for (const name of labels) {
+        const chip = document.createElement("span");
+        chip.className = "label" + (hot(name) ? " hot" : "");
+        chip.textContent = chip.title = name;
+        chips.appendChild(chip);
+      }
+      a.appendChild(chips);
+    }
+    if (solo) {
+      const line = fill(document.createElement("div"), g[0]);
+      line.className = "solo-line" + (g[0].todo ? " you" : ""); // pinke Linie: wartet auf dich
+      a.appendChild(line);
+    }
+    a.addEventListener("click", open(g[0]));
 
     const x = document.createElement("button");
     x.type = "button";
     x.className = "x";
     x.textContent = "×";
     x.title = t("remove");
-    x.setAttribute("aria-label", t("removeNotification", { title: e.title }));
+    x.setAttribute("aria-label", t("removeNotification", { title: g[0].title }));
     x.addEventListener("click", () => {
       // Fokus nicht ins Leere fallen lassen: nächste Zeile oder die vorige.
       const next = li.nextElementSibling || li.previousElementSibling;
       drop(li);
       if (next) next.querySelector("button.x").focus();
-      chrome.runtime.sendMessage({ type: "dismiss", ids: [e.id] });
+      chrome.runtime.sendMessage({ type: "dismiss", ids });
     });
+    row.append(a, x);
 
-    li.append(a, x);
+    if (solo) {
+      li.append(row);
+      list.appendChild(li);
+      if (labels.length) fitLabels(a.querySelector(".labels"));
+      continue;
+    }
+
+    // Darunter höchstens zwei Ereignisse: was auf dich wartet zuerst, sonst das neueste.
+    const lines = document.createElement("ol");
+    lines.className = "lines";
+    const shown = todoFirst(g).slice(0, 2);
+    for (const e of shown) {
+      const item = document.createElement("li");
+      const la = document.createElement("a");
+      la.className = (e.todo ? "you" : "") + (e.read ? "" : " unread");
+      la.href = e.url || "#";
+      la.title = when(e);
+      fill(la, e);
+      la.addEventListener("click", open(e));
+      item.appendChild(la);
+      lines.appendChild(item);
+    }
+    if (g.length > 2) {
+      const more = document.createElement("li");
+      more.className = "more";
+      more.textContent = t("andMore", { n: g.length - 2 });
+      lines.appendChild(more);
+    }
+
+    li.append(row, lines);
     list.appendChild(li);
-    fitLabels(a.lastChild); // erst im DOM lässt sich messen
+    if (labels.length) fitLabels(a.querySelector(".labels")); // erst im DOM lässt sich messen
   }
   const empty = status.history.length === 0;
   document.getElementById("empty").hidden = !empty || !status.hasToken;
@@ -176,7 +242,7 @@ document.getElementById("mute").addEventListener("click", async (ev) => {
 });
 
 document.getElementById("clearAll").addEventListener("click", async () => {
-  document.querySelectorAll("#list li").forEach(drop);
+  document.querySelectorAll("#list > li").forEach(drop);
   await chrome.runtime.sendMessage({ type: "dismiss", ids: shownIds });
 });
 

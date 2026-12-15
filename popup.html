@@ -45,10 +45,12 @@
   }
 
   ul { list-style: none; max-height: 420px; overflow-y: auto; }
-  li { display: flex; align-items: flex-start; }
-  li + li { border-top: 1px solid var(--line-soft); }
+  /* Eine Zeile pro MR/Issue: Titel, darunter höchstens zwei Ereignisse am Ast. */
+  #list > li + li { border-top: 1px solid var(--line-soft); }
+  /* × liegt über dem Link, damit die Zeiten bis unter das × reichen. */
+  .row { position: relative; }
   a.event {
-    display: block; flex: 1; min-width: 0; padding: 8px 6px 8px 12px;
+    display: block; flex: 1; min-width: 0; padding: 8px 6px 2px 12px;
     color: inherit; text-decoration: none;
     border-radius: 8px; position: relative;
   }
@@ -61,36 +63,62 @@
   }
   a.event.unread .title { font-weight: 700; color: var(--ink); }
   /* Gelesene etwas zurücknehmen — im Dunkelmodus wirkt 400 sonst fast wie fett. */
-  .title { font-size: 15px; line-height: 1.35; color: var(--label);
+  .title { padding-right: 28px; font-size: 15px; line-height: 1.35; color: var(--label);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .message { font-size: 14px; line-height: 1.4; color: var(--muted); margin-top: 2px;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   /* Genau eine Zeile: Labels, die nicht mehr passen, brechen in eine zweite
      Zeile um, die abgeschnitten ist — sie fehlen ganz statt halb. Alle stehen im Tooltip. */
-  .when { font-size: 14px; color: var(--muted-2); margin-top: 2px;
+  .labels { margin-top: 2px; padding-right: 28px;
     display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px;
     line-height: 20px; height: 20px; overflow: hidden; white-space: nowrap; }
   /* Labels: klein, nur Umriss; ein sehr langes wird mit … gekürzt. */
-  .when .label {
+  .labels .label {
     flex: 0 0 auto; max-width: 160px;
     overflow: hidden; text-overflow: ellipsis;
     font-size: 12px; line-height: 16px; padding: 0 6px;
     border: 1px solid var(--line); border-radius: 8px; color: var(--muted);
   }
-  .when .label:first-of-type { margin-left: 4px; }
   /* Wichtige Labels (Einstellungen): gefüllt, fett, Akzent am Rand — nicht nur Farbe.
      Schrift dunkel: --accent-ink auf --tally-bg wären nur 4,1:1, --ink sind 10,8:1. */
-  .when .label.hot { background: var(--tally-bg); border-color: var(--accent-ink); color: var(--ink); font-weight: 700; }
-  /* To-dos stehen oben; nach dem letzten eine kräftigere Linie. */
+  .labels .label.hot { background: var(--tally-bg); border-color: var(--accent-ink); color: var(--ink); font-weight: 700; }
+  /* Der Ast: Linie links an den Ereignissen. Pink, wenn etwas auf dich wartet
+     (To-do) — dann ist die betreffende Zeile auch kräftig, nicht nur die Farbe anders. */
+  ol.lines { list-style: none; margin: 0 0 0 15px; padding: 0 0 8px 14px; position: relative; }
+  ol.lines::before { content: ""; position: absolute; left: 3px; top: 2px; bottom: 12px;
+    width: 2px; border-radius: 1px; background: var(--line); }
+  li.waits ol.lines::before { background: var(--accent-ink); }
+  ol.lines a { display: flex; align-items: baseline; gap: 8px; padding: 2px 6px; border-radius: 6px;
+    color: var(--muted); text-decoration: none; font-size: 14px; line-height: 1.4; }
+  ol.lines a:hover { background: var(--hover); }
+  ol.lines a:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
+  ol.lines a.unread { color: var(--body); }
+  ol.lines .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ol.lines .t { flex-shrink: 0; font-size: 12px; color: var(--muted-2); }
+  /* Was auf dich wartet, darf zwei Zeilen haben: gekürzt fehlt sonst genau die Frage. */
+  ol.lines a.you .what { color: var(--ink); font-weight: 600; white-space: normal;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  /* Nur ein Ereignis: Text und Zeit im selben Link wie der Titel, ohne Einrückung.
+     Wartet es auf dich, bleibt die pinke Linie als Markierung. */
+  a.event.solo { padding-bottom: 8px; }
+  .solo-line { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; position: relative;
+    font-size: 14px; line-height: 1.4; color: var(--muted); }
+  a.event.unread .solo-line { color: var(--body); }
+  .solo-line .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .solo-line .t { flex-shrink: 0; font-size: 12px; color: var(--muted-2); }
+  .solo-line.you { padding-left: 23px; }
+  .solo-line.you::before { content: ""; position: absolute; left: 6px; top: 2px; bottom: 2px;
+    width: 2px; border-radius: 1px; background: var(--accent-ink); }
+  .solo-line.you .what { color: var(--ink); font-weight: 600; }
+  ol.lines .more { padding: 2px 6px; font-size: 13px; color: var(--muted-2); }
+  /* Was wartet, steht oben; danach eine kräftigere Linie. */
   li.rest-start { border-top: 2px solid var(--ghost-line); }
 
   /* Wegdrücken: unaufdringlich, beim Überfahren der Zeile deutlicher. */
   button.x {
-    flex-shrink: 0; width: 28px; height: 28px; margin-top: 6px;
+    position: absolute; right: 0; top: 6px; width: 28px; height: 28px;
     border: none; border-radius: 8px; background: transparent;
     color: var(--muted-2); font-size: 18px; line-height: 1; cursor: pointer;
   }
-  li:hover button.x { color: var(--muted); }
+  .row:hover button.x { color: var(--muted); }
   button.x:hover { color: var(--accent-ink); background: var(--hover); }
   button.x:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
 
