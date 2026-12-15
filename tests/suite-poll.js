@@ -160,12 +160,20 @@ RN.suite("Todos", async (t) => {
   await h.api.poll();
   t.eq(shown(h).length, 0, "Schon gemeldetes Todo kommt nicht wieder");
 
-  // Mehr als 500 offen: nach dem Erledigen rutscht ein altes in die gelesenen Seiten.
-  h.gl.todos.push({ id: 3, action_name: "assigned", target_type: "Issue", created_at: "2026-01-05T10:00:00Z",
+  const old = (id) => ({ id, action_name: "assigned", target_type: "Issue", created_at: "2026-01-05T10:00:00Z",
     target: { iid: 4, title: "Uralt" }, project: { id: 11 }, author: h.other });
-  h.advance(60000);
-  await h.api.poll();
-  t.eq(shown(h).length, 0, "Altes Todo mit unbekannter ID kommt nicht als neu");
+  const next = async () => { for (const k of Object.keys(h.notes)) delete h.notes[k]; h.advance(60000); await h.api.poll(); };
+  // GitLabs Uhr geht nach: das Datum liegt vor der letzten Abfrage, die ID ist neu.
+  h.gl.todos.push(old(3));
+  await next();
+  t.eq(shown(h).length, 1, "Wenige To-dos: nur die ID zählt, Uhrenversatz schluckt nichts");
+
+  // Mehr als 500 offen: nach dem Erledigen rutscht ein altes in die gelesenen Seiten.
+  for (let i = 0; i < 500; i++) h.gl.todos.push(old(1000 + i));
+  await next();
+  h.gl.todos.unshift(old(4));
+  await next();
+  t.eq(shown(h).length, 0, "Über 500 offen: altes Todo mit unbekannter ID kommt nicht als neu");
   h.dispose();
 });
 

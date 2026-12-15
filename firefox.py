@@ -14,7 +14,7 @@ out = root / "dist" / "firefox"
 
 shutil.rmtree(out, ignore_errors=True)
 shutil.copytree(root, out, ignore=shutil.ignore_patterns(
-    "dist", "tests", "mockups", ".claude", ".git", ".github", ".gitignore", "*.py", "*.md"))
+    "dist", "tests", ".claude", ".git", ".github", ".gitignore", "*.py", "*.md"))
 
 manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
 manifest["background"] = {"scripts": ["i18n.js", "background.js"]}  # kein importScripts in Firefox

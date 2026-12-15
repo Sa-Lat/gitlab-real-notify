@@ -419,14 +419,14 @@ async function pollNow() {
     const items = s.items || {};
     const events = [];
 
-    // 1. Todos. Neu heißt: unbekannte ID und nach der letzten Abfrage angelegt.
-    //    pages() liest höchstens 500; wer mehr offen hat und eins erledigt,
-    //    bekäme sonst das 501. (alte) als neu gemeldet.
+    // 1. Todos. Neu heißt: unbekannte ID. pages() liest höchstens 500 — wer
+    //    mehr offen hat und eins erledigt, bekäme sonst das 501. (alte) als neu
+    //    gemeldet. Nur dann zählt zusätzlich das Datum: es hängt an GitLabs Uhr.
     const known = new Set(s.todoIds || []);
     const todos = await pages(settings, "todos", { state: "pending" });
     for (const t of todos) {
       if (t.project && t.target) remember(items, t.project.id, kindOf(t.target_type), t.target.iid, started);
-      const old = Date.parse(t.created_at) <= sinceMs; // ohne Datum zählt nur die ID
+      const old = todos.length >= 500 && Date.parse(t.created_at) <= sinceMs; // ohne Datum zählt nur die ID
       if (!first && !known.has(t.id) && !old && !muted(t.author)) events.push(todoEvent(t));
     }
 

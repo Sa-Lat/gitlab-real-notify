@@ -5,6 +5,14 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.7.1 — 2026-12-15
+
+- To-dos: Das Anlagedatum zählt nur noch, wenn mehr als 500 offen sind (nur
+  dort braucht es den Schutz vor alten To-dos). Sonst reicht wieder die ID.
+  Geht GitLabs Uhr ein paar Minuten nach, fiel sonst eine frische
+  Review-Anfrage durch.
+- Entwürfe in `mockups/` entfernt; die Entscheidung steckt im Popup.
+
 ## 0.7.0 — 2026-12-15
 
 - **Meldungen pro MR/Issue gebündelt:** eine Systemmeldung pro MR statt einer
