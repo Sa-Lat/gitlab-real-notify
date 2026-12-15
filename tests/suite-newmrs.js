@@ -289,3 +289,89 @@ RN.suite("Netzaussetzer nach dem Entsperren", async (t) => {
   t.ok(/Token invalid/.test(h.state.error || ""), "401 auch direkt nach Erfolg sofort", h.state.error);
   h.dispose();
 });
+
+RN.suite("Liegengebliebene MRs · einmal am Tag erinnern", async (t) => {
+  const h = await newMrSetup();
+  const now = () => Date.parse(h.iso());
+  const ago = (hours) => h.iso(now() - hours * 3600000);
+  // Nächster Tag, 9 Uhr Ortszeit — unabhängig von der Zeitzone des Testrechners.
+  const nextMorning = () => {
+    const d = new Date(now());
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+    h.advance(d - now());
+    for (const k of Object.keys(h.notes)) delete h.notes[k];
+  };
+  h.gl.mrs.push(
+    navMr(h, 1, { title: "Liegt rum", created_at: ago(100), updated_at: ago(100) }),
+    navMr(h, 8, { created_at: ago(100), updated_at: ago(1) }), // langer Draft, gerade auf Ready gesetzt
+    navMr(h, 2, { created_at: ago(72), reviewers: [h.other] }),
+    navMr(h, 3, { created_at: ago(-20) }), // morgen früh erst 2 Stunden alt
+    navMr(h, 4, { created_at: ago(72), draft: true }),
+    navMr(h, 5, { created_at: ago(72), labels: ["dependencies"] }),
+    navMr(h, 6, { created_at: ago(72), author: h.me }));
+  await h.warm();
+  await h.api.poll();
+  t.eq(shown(h).length, 0, "Gerade erst beobachtet: heute noch keine Erinnerung");
+
+  nextMorning();
+  await h.api.poll();
+  t.eq(shown(h).length, 1, "Am nächsten Morgen: eine Meldung");
+  t.eq(shown(h)[0] && shown(h)[0].title, "!1 Liegt rum", "Nur der MR ohne Reviewer, kein Draft, kein ignoriertes Label, nicht deiner, nicht gerade erst bereit");
+  t.eq(shown(h)[0] && shown(h)[0].message, "Open for 5 days without a reviewer, in " + NAV, "Text mit Alter und Pfad");
+  t.ok(h.state.history[0] && h.state.history[0].stale, "Im Verlauf als Erinnerung markiert");
+  for (const iid of [3, 8]) h.gl.mrs.splice(h.gl.mrs.findIndex((x) => x.iid === iid), 1); // würden morgen selbst liegen
+
+  for (const k of Object.keys(h.notes)) delete h.notes[k];
+  h.advance(60000);
+  await h.api.poll();
+  t.eq(shown(h).length, 0, "Am selben Tag nicht noch einmal");
+
+  h.gl.mrs.push(navMr(h, 7, { title: "Auch alt", created_at: ago(30), updated_at: ago(30) })); // alt, also kein „neuer MR“
+  nextMorning();
+  await h.api.poll();
+  const n = shown(h);
+  t.eq(n.length, 1, "Zwei liegengebliebene: eine Sammelmeldung");
+  t.eq(n[0] && n[0].title, "2 MRs without a reviewer", "Titel der Sammelmeldung");
+  t.eq(h.state.history.filter((e) => e.stale && /merge_requests\/1$/.test(e.url)).length, 1,
+    "Die Erinnerung von gestern wird ersetzt, nicht verdoppelt");
+
+  h.state.settings.newMrs.stale = { enabled: false, hours: 24 };
+  nextMorning();
+  await h.api.poll();
+  t.eq(shown(h).length, 0, "Ausgeschaltet: keine Erinnerung");
+
+  h.state.settings.newMrs.stale = { enabled: true, hours: 168 };
+  nextMorning();
+  await h.api.poll();
+  t.eq(shown(h).length, 1, "Eine Woche eingestellt: nur noch der älteste");
+  h.dispose();
+});
+
+RN.suite("Liegengebliebene MRs · nach der Ruhezeit", async (t) => {
+  const h = await newMrSetup();
+  const now = () => Date.parse(h.iso());
+  const at = (hour, minute) => {
+    const d = new Date(now());
+    if (d.getHours() * 60 + d.getMinutes() >= hour * 60 + minute) d.setDate(d.getDate() + 1);
+    d.setHours(hour, minute, 0, 0);
+    h.advance(d - now());
+    for (const k of Object.keys(h.notes)) delete h.notes[k];
+  };
+  h.gl.mrs.push(navMr(h, 1, { title: "Liegt rum", created_at: h.iso(now() - 100 * 3600000), updated_at: h.iso(now() - 100 * 3600000) }));
+  await h.warm();
+  h.state.settings.quiet = { enabled: true, from: "19:00", to: "10:00", weekend: false };
+
+  at(9, 0);
+  h.gl.mrs.push(navMr(h, 2, { title: "Neu in der Ruhezeit" }));
+  await h.api.poll();
+  t.eq(shown(h).length, 0, "9 Uhr, Ruhezeit: nichts ploppt auf");
+  t.ok(!h.state.history.some((e) => e.stale), "und noch keine Erinnerung im Verlauf");
+
+  at(10, 1);
+  await h.api.poll();
+  const ids = Object.keys(h.notes);
+  t.ok(ids.some((id) => id.startsWith("burst-")), "Nach der Ruhezeit: Sammelmeldung über das Gesammelte");
+  t.ok(ids.some((id) => id.startsWith("g:") && h.notes[id].title === "!1 Liegt rum"), "und daneben die Erinnerung");
+  h.dispose();
+});

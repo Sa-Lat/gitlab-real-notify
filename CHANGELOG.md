@@ -5,6 +5,25 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.8.0 — 2026-12-15
+
+- **Erinnerung an MRs, die niemand übernimmt:** einmal am Tag ab 8 Uhr (nicht
+  in der Ruhezeit) eine Meldung für jeden offenen MR ohne Draft in den
+  beobachteten Gruppen, der länger als eingestellt keinen Reviewer und keine
+  Änderung hat (ein langer Draft, gestern auf Ready gesetzt, wartet erst den
+  Zeitraum ab):
+  „Seit 3 Tagen offen ohne Reviewer, in team/app“. Mehrere kommen als eine
+  Sammelmeldung. Die Erinnerung von heute ersetzt die von gestern; ein
+  weggeklickter MR kommt am nächsten Morgen wieder, bis jemand ihn nimmt.
+- Einstellungen unter „Neue MRs“: an/aus (Standard an) und „Ohne Reviewer
+  seit“ 4 Stunden bis 1 Woche (Standard 1 Tag). Ignorierte Labels, eigene MRs
+  und Bot-Nutzer gelten wie bei neuen MRs.
+- „Erledigte entfernen“ nimmt Erinnerungen raus, sobald der MR einen Reviewer hat.
+- Beobachtete MRs speichern den Titel gekürzt (80 Zeichen, wie in den
+  Meldungen) — weniger Speicher bei vielen MRs.
+- README-Screenshot der Einstellungen neu (mit Ruhezeit, wichtigen Labels,
+  Bot-Nutzern und der Erinnerung).
+
 ## 0.7.1 — 2026-12-15
 
 - To-dos: Das Anlagedatum zählt nur noch, wenn mehr als 500 offen sind (nur

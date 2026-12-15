@@ -13,6 +13,10 @@ const quietOn = document.getElementById("quietOn");
 const quietFrom = document.getElementById("quietFrom");
 const quietTo = document.getElementById("quietTo");
 const quietWeekend = document.getElementById("quietWeekend");
+const staleOn = document.getElementById("staleOn");
+const staleHoursEl = document.getElementById("staleHours");
+const showStale = () => { document.getElementById("staleBox").hidden = !staleOn.checked; };
+staleOn.addEventListener("change", showStale);
 const showQuiet = () => { document.getElementById("quietBox").hidden = !quietOn.checked; };
 quietOn.addEventListener("change", showQuiet);
 
@@ -24,6 +28,11 @@ function minutes(n) {
 }
 
 let intervals = [];
+let staleHours = [];
+// „Ohne Reviewer seit …“: Stunden, ein Tag, Tage, eine Woche. Mehrzahl wie im Text der Erinnerung.
+function staleLabel(h) {
+  return h === 168 ? t("afterWeek") : h === 24 ? t("afterDay") : h % 24 ? t("ageHours", { n: h }) : t("ageDays", { n: h / 24 });
+}
 let hasToken = false;
 let savedUrl = ""; // gespeicherte Adresse — deren Freigabe fällt beim Wechsel weg
 // Alle Texte der Seite in L neu setzen — beim Laden und sofort beim Umstellen.
@@ -38,6 +47,15 @@ function relabel() {
     intervalEl.appendChild(o);
   }
   if (keep) intervalEl.value = keep;
+  const keepStale = staleHoursEl.value;
+  staleHoursEl.textContent = "";
+  for (const h of staleHours) {
+    const o = document.createElement("option");
+    o.value = String(h);
+    o.textContent = staleLabel(h);
+    staleHoursEl.appendChild(o);
+  }
+  if (keepStale) staleHoursEl.value = keepStale;
   tokenEl.placeholder = hasToken ? t("tokenSaved") : "glpat-…";
   renderMr();
 }
@@ -208,6 +226,9 @@ async function load() {
   quietTo.value = status.quiet.to;
   quietWeekend.checked = !!status.quiet.weekend;
   showQuiet();
+  staleHours = status.staleHours;
+  staleOn.checked = !!status.newMrs.stale.enabled;
+  showStale();
   namespaces = status.newMrs.namespaces.map((n) => Object.assign({}, n));
   ignoreLabels = status.newMrs.ignoreLabels.map((l) => Object.assign({}, l));
   ignoreUsers = (status.ignoreUsers || []).map((u) => Object.assign({}, u));
@@ -215,6 +236,7 @@ async function load() {
   resolved = status.nsResolved;
   relabel();
   intervalEl.value = String(status.interval);
+  staleHoursEl.value = String(status.newMrs.stale.hours);
   if (status.me) say(t("connectedAs", { user: status.me.username }), true);
   else if (status.error) say(status.error);
   loadLabels();
@@ -261,7 +283,8 @@ saveBtn.addEventListener("click", async () => {
     type: "save",
     settings: { url, token: tokenEl.value, interval: Number(intervalEl.value), lang: langEl.value, ignoreUsers, importantLabels,
       quiet: { enabled: quietOn.checked, from: quietFrom.value, to: quietTo.value, weekend: quietWeekend.checked },
-      newMrs: { enabled: mrOn.checked, namespaces, ignoreLabels } }
+      newMrs: { enabled: mrOn.checked, namespaces, ignoreLabels,
+        stale: { enabled: staleOn.checked, hours: Number(staleHoursEl.value) } } }
   });
   saveBtn.disabled = false;
   tokenEl.value = "";

@@ -59,6 +59,14 @@ created as a draft earlier, “Ready for review in team/app by Anna”. Not for 
 you created, review or are assigned to (those come as to-dos), and not with a
 label you ignore.
 
+**MRs nobody picks up** (with New MRs, on by default): once a day from 8:00
+(not during quiet time), “Open for 3 days without a reviewer, in team/app” for
+each open non-draft MR in those groups that has had no reviewer and no change
+for longer than you set (4 hours to a week, default one day), so a long draft
+marked ready yesterday waits a full period first. Several come as one pop-up, “4 MRs
+without a reviewer”. Today's reminder replaces yesterday's in the list, so an
+MR you clicked away comes back the next morning until someone takes it.
+
 **Summaries:**
 
 - 6 or more at once (e.g. after sleep): “14 new events in GitLab”.
@@ -91,14 +99,14 @@ as “!” on the icon and as a message in the popup.
   issue, and takes them off the list.
 - **Clear done** asks GitLab and removes what needs nothing from you anymore:
   merged or closed MRs and issues, resolved threads, comments you (or your bot)
-  replied to, and new MRs that already have a reviewer.
+  replied to, and new MRs and reminders whose MR now has a reviewer.
 - **Clear all** empties the list.
 - **Bell** mutes pop-ups for an hour (crossed out while quiet); **↻** checks
   right away. The footer links to your MR list in GitLab and to the settings.
 
 ## Settings
 
-<img src=".github/screenshots/settings.png" alt="Settings page with URL, token, interval, language and new-MR options" width="720">
+<img src=".github/screenshots/settings.png" alt="Settings page with URL, token, interval, language, quiet time, important labels, bot users, new-MR options and the reminder for MRs nobody picks up" width="720">
 
 - **GitLab URL** and **token**: a personal access token of your own account
   with scope `read_api`. The settings link straight to creating one.
@@ -113,7 +121,8 @@ as “!” on the icon and as a message in the popup.
   in your name. Nothing they do is notified, and their replies count as yours
   for “Clear done”.
 - **New MRs:** groups (including subgroups) or projects to watch, plus labels
-  to ignore, e.g. `dependencies` for Renovate MRs.
+  to ignore, e.g. `dependencies` for Renovate MRs. Below that, the reminder for
+  MRs nobody picks up: on or off, and after how long without a reviewer.
 
 Each list entry can be paused with its checkbox.
 
@@ -192,7 +201,8 @@ REST API and works it out itself:
 3. **What changed** (`updated_after` on your MRs, issues and watched ones):
    for each changed item it fetches the new notes and compares state and draft
    flag with what it saw last time.
-4. **New MRs** in the chosen groups/projects, if switched on.
+4. **New MRs** in the chosen groups/projects, if switched on. Once a day, one
+   more request per group/project for MRs without a reviewer (reminder).
 
 Details:
 

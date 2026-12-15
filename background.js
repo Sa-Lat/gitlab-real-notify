@@ -40,6 +40,13 @@ const NET_GRACE_MS = 5 * 60000;
 // tauchen sie danach wieder auf, kommen sie einmal als „neu“.
 const SEEN_DAYS = 180;
 const BURST_MAX = 5; // mehr neue Ereignisse auf einmal -> eine Sammelmeldung
+// Liegengebliebene MRs (Einstellungen): so lange ohne Reviewer offen, dann
+// einmal am Tag erinnern. Wählbar in Stunden; Standard ein Tag.
+const STALE_HOURS = [4, 8, 24, 48, 72, 168];
+const STALE_DEFAULT = 24;
+// shortcut: die Erinnerung kommt fest ab 8 Uhr (Uhr dieses Rechners);
+// einstellbar machen, wenn jemand früher oder später anfängt.
+const STALE_FROM_HOUR = 8;
 const IIDS_PER_CALL = 50; // hält die URL kurz
 
 // Systemnotizen, für die GitLab bei „Participate“ auch eine Mail schickt.
@@ -310,6 +317,26 @@ function newMrEvent(x, path, since) {
   };
 }
 
+// Erinnerung an einen MR, der seit `hours` ohne Reviewer offen ist.
+function staleEvent(x, path, now) {
+  const h = Math.max(1, Math.floor((now - Date.parse(x.created_at)) / 3600000));
+  return {
+    title: refOf("mr", x.iid) + " " + plain(x.title, 80),
+    message: tx("staleMr", { age: h >= 48 ? tx("ageDays", { n: Math.floor(h / 24) }) : tx("ageHours", { n: h }), path }),
+    url: safeUrl(x.web_url),
+    stale: true, // für Sammelmeldung und „Erledigte entfernen“ (hat inzwischen einen Reviewer)
+    at: now,
+    labels: labelsOf(x.labels)
+  };
+}
+
+// Einstellung mit Standard: an, ein Tag.
+function staleOf(settings) {
+  const st = (settings && settings.newMrs && settings.newMrs.stale) || {};
+  const hours = Number(st.hours);
+  return { enabled: st.enabled !== false, hours: STALE_HOURS.includes(hours) ? hours : STALE_DEFAULT };
+}
+
 function errorText(e) {
   return e.status === 401 ? tx("err401")
     : e.status === 403 ? tx("err403")
@@ -339,13 +366,25 @@ function nsApi(ns, what) {
 
 // Meldet MRs, die zum ersten Mal ohne Draft auftauchen — neu angelegt oder
 // gerade auf Ready gesetzt. Drafts kommen deshalb nie in `seen`.
+// Dazu einmal am Tag (ab STALE_FROM_HOUR, nicht in der Ruhezeit) die MRs, die
+// seit Stunden ohne Reviewer offen liegen: die minütliche Abfrage sieht sie
+// nicht, sie fragt nur nach Geändertem — und die Meldung von damals ist weg.
 // resolved und state werden verändert und am Ende von pollNow() gespeichert.
-async function checkNewMrs(settings, me, since, now, resolved, state, events) {
+async function checkNewMrs(settings, me, since, now, resolved, state, events, hush) {
   const cfg = settings.newMrs || {};
   const active = cfg.enabled ? (cfg.namespaces || []).filter((n) => n.on).map((n) => n.path) : [];
   // Ausgeschaltet heißt vergessen: beim Wiedereinschalten erst still neu einlesen.
   for (const p of Object.keys(state.base)) if (!active.includes(p)) delete state.base[p];
   const ignore = new Set((cfg.ignoreLabels || []).filter((l) => l.on).map((l) => l.name.toLowerCase()));
+  const ignored = (x) => (x.labels || []).some((l) => ignore.has(String(l).toLowerCase()));
+  const involved = (x) => (x.author && x.author.id === me.id) ||
+    (x.reviewers || []).concat(x.assignees || []).some((u) => u.id === me.id); // kommt schon als Todo
+  const stale = staleOf(settings);
+  const day = new Date(now).toDateString();
+  const staleDue = stale.enabled && !hush && state.staleDay !== day && new Date(now).getHours() >= STALE_FROM_HOUR;
+  if (staleDue) state.staleDay = day;
+  const cutoff = now - stale.hours * 3600000;
+  const reminded = new Set(); // ein MR in Gruppe und Projekt: einmal
 
   for (const path of active) {
     if (!(path in resolved)) resolved[path] = await resolveNamespace(settings, path);
@@ -357,13 +396,24 @@ async function checkNewMrs(settings, me, since, now, resolved, state, events) {
     for (const x of mrs) {
       if (x.draft || x.work_in_progress) continue;
       if (state.seen[x.id]) { state.seen[x.id] = now; continue; }
-      if (!baseline && (x.labels || []).some((l) => ignore.has(String(l).toLowerCase()))) continue;
+      if (!baseline && ignored(x)) continue;
       state.seen[x.id] = now;
-      const involved = (x.author && x.author.id === me.id) ||
-        (x.reviewers || []).concat(x.assignees || []).some((u) => u.id === me.id); // kommt schon als Todo
-      if (!baseline && !involved && !muted(x.author)) events.push(newMrEvent(x, path, since));
+      if (!baseline && !involved(x) && !muted(x.author)) events.push(newMrEvent(x, path, since));
     }
     state.base[path] = true;
+
+    if (!staleDue || baseline) continue; // gerade erst beobachtet: ab morgen
+    const old = await pages(settings, nsApi(ns, "merge_requests"),
+      { state: "opened", created_before: new Date(cutoff).toISOString() }, 3);
+    for (const x of old) {
+      if (x.draft || x.work_in_progress || (x.reviewers || []).length || reminded.has(x.id)) continue;
+      // Auch ohne Änderung seit dem Stichtag: ein langer Draft, gestern auf
+      // Ready gesetzt, wartet erst seit gestern. Ohne Datum: nie.
+      if (!(Date.parse(x.created_at) <= cutoff) || !(Date.parse(x.updated_at) <= cutoff)) continue;
+      if (ignored(x) || involved(x) || muted(x.author)) continue;
+      reminded.add(x.id);
+      events.push(staleEvent(x, path, now));
+    }
   }
   for (const [id, at] of Object.entries(state.seen)) {
     if (at < now - SEEN_DAYS * DAY) delete state.seen[id];
@@ -467,7 +517,7 @@ async function pollNow() {
     for (const [k, { x, kind }] of changed) {
       const it = items[k] || (items[k] = { pid: x.project_id, kind, iid: x.iid, touched: 0 });
       it.touched = Math.max(it.touched, Date.parse(x.updated_at) || started);
-      it.title = x.title;
+      it.title = plain(x.title, 80); // wie in den Meldungen; spart Platz im Speicher
       it.url = x.web_url;
       const from = it.state;
       it.state = x.state;
@@ -538,7 +588,8 @@ async function pollNow() {
     // 5. Neue MRs in ausgewählten Gruppen/Projekten (falls eingeschaltet)
     const nsResolved = s.nsResolved || {};
     const newMr = s.newMr || { base: {}, seen: {} };
-    await checkNewMrs(settings, me, since, started, nsResolved, newMr, events);
+    const hush = quietNow(settings, s.muteUntil, started);
+    await checkNewMrs(settings, me, since, started, nsResolved, newMr, events, hush);
 
     // Erst ganz am Ende speichern: bricht die Abfrage ab, wird sie beim
     // nächsten Mal komplett wiederholt, statt Meldungen zu verlieren.
@@ -549,13 +600,15 @@ async function pollNow() {
       { at: Math.min(e.at || started, started) }));
     // Ruhezeit: Meldungen landen still im Verlauf (held merkt sich, dass
     // etwas kam); danach gibt es eine Sammelmeldung über das Ungelesene.
-    const hush = quietNow(settings, s.muteUntil, started);
     const update = {
       me, items, todoIds: todos.map((t) => t.id), nsResolved, newMr,
       lastPoll: started, error: null, pauseUntil: 0,
       held: hush && (!!s.held || stamped.length > 0)
     };
-    if (stamped.length) update.history = stamped.slice().reverse().concat(s.history || []).slice(0, HISTORY_MAX);
+    // Eine neue Erinnerung ersetzt die von gestern zum selben MR.
+    const reminded = new Set(stamped.filter((e) => e.stale).map(groupKey));
+    const kept = (s.history || []).filter((e) => !(e.stale && reminded.has(groupKey(e))));
+    if (stamped.length) update.history = stamped.slice().reverse().concat(kept).slice(0, HISTORY_MAX);
     await chrome.storage.local.set(update);
     const unread = (update.history || s.history || []).filter((e) => !e.read).length;
     await notify(hush ? [] : stamped, started, !hush && s.held ? unread : 0);
@@ -584,9 +637,11 @@ async function pollNow() {
 // held: Ende der Ruhezeit, so viele Meldungen sind ungelesen (die neuen eingerechnet).
 async function notify(stamped, at, held) {
   await updateBadge();
-  const keys = [...new Set(stamped.map(groupKey))];
   const n = held || stamped.length;
   if (!n) return;
+  const stale = stamped.filter((e) => e.stale);
+  const fresh = stamped.filter((e) => !e.stale);
+  const keys = [...new Set(fresh.map(groupKey))];
 
   // Nach dem Standby oder der Ruhezeit kommt sonst eine Lawine — dann eine Sammelmeldung.
   let shown;
@@ -597,11 +652,20 @@ async function notify(stamped, at, held) {
     const { history = [] } = await chrome.storage.local.get("history"); // neueste zuerst
     shown = keys.map((k) => {
       const all = history.filter((e) => !e.read && groupKey(e) === k);
-      const list = all.length ? all : stamped.filter((e) => groupKey(e) === k).reverse();
+      const list = all.length ? all : fresh.filter((e) => groupKey(e) === k).reverse();
       const lines = todoFirst(list).slice(0, 2).map((e) => e.message || e.title); // wie im Popup
       if (list.length > 2) lines.push(tx("andMore", { n: list.length - 2 }));
       return { id: "g:" + k, title: list[0].title, message: lines.join("\n") };
     });
+  }
+  // Liegengebliebene MRs: eigene Meldung, auch neben der Ruhezeit-Sammelmeldung
+  // (dort käme die Erinnerung am Morgen sonst nie an). Klick öffnet die Liste.
+  if (held || keys.length <= BURST_MAX) {
+    if (stale.length === 1) shown.push({ id: "g:" + groupKey(stale[0]), title: stale[0].title, message: stale[0].message });
+    if (stale.length > 1) {
+      shown.push({ id: "stale-" + at, title: tx("staleBurst", { n: stale.length }),
+        message: stale.slice(0, 3).map((e) => e.title).join("\n") + (stale.length > 3 ? "\n" + tx("andMore", { n: stale.length - 3 }) : "") });
+    }
   }
   for (const e of shown) {
     try {
@@ -763,7 +827,7 @@ async function dismissDone() {
   // Meldungen von vor 0.5.0 kennen newMr nicht: dann am Text erkennen, in jeder Sprache.
   const isNewMr = (e) => e.newMr || Object.values(I18N).some((d) => (e.message || "").startsWith(d.newMr.split("{")[0]));
   const ids = history.filter((e) => done.has(keyOfEvent(e)) || answered.has(e.id) ||
-    (isNewMr(e) && reviewed.has(keyOfEvent(e)))).map((e) => e.id);
+    ((isNewMr(e) || e.stale) && reviewed.has(keyOfEvent(e)))).map((e) => e.id);
   if (ids.length) await dismiss(ids);
   return ids;
 }
@@ -809,7 +873,8 @@ async function saveSettings(input) {
     newMrs: {
       enabled: !!nm.enabled,
       namespaces: cleanList(nm.namespaces, "path"),
-      ignoreLabels: cleanList(nm.ignoreLabels, "name")
+      ignoreLabels: cleanList(nm.ignoreLabels, "name"),
+      stale: staleOf({ newMrs: nm })
     }
   };
 
@@ -892,7 +957,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         hasToken: !!settings.token, // der Token selbst verlässt den Service Worker nicht
         interval: intervalOf(settings), intervals: INTERVALS,
         langSetting: settings.lang || "auto", lang: langOf(settings.lang),
-        newMrs: settings.newMrs || { enabled: false, namespaces: [], ignoreLabels: [] },
+        newMrs: Object.assign({ enabled: false, namespaces: [], ignoreLabels: [] }, settings.newMrs, { stale: staleOf(settings) }),
+        staleHours: STALE_HOURS,
         ignoreUsers: settings.ignoreUsers || [],
         importantLabels: settings.importantLabels || [],
         quiet: settings.quiet || { enabled: false, from: "19:00", to: "08:00", weekend: false },

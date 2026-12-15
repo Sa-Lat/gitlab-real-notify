@@ -269,6 +269,17 @@
           <p class="feldhinweis" id="lblHint" data-i18n="lblHint">MRs with any of these labels are not reported,
             e.g. Renovate MRs labeled “dependencies”.</p>
         </div>
+
+        <div>
+          <label class="check"><input type="checkbox" id="staleOn" aria-describedby="staleHint" />
+            <span data-i18n="staleOn">Remind me about MRs nobody picks up</span></label>
+          <div id="staleBox">
+            <label for="staleHours" data-i18n="staleAfter">Without a reviewer for</label>
+            <div class="field"><select id="staleHours" aria-describedby="staleHint"></select></div>
+          </div>
+          <p class="feldhinweis" id="staleHint" data-i18n="staleHint">Once a day from 8:00: open MRs in these groups
+            and projects that still have no reviewer. Ignored labels apply here too.</p>
+        </div>
       </div>
     </section>
   </main>
