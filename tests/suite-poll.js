@@ -895,3 +895,69 @@ RN.suite("Beteiligt (Assignee): auch Commits und Freigaben, keine Zuweisungen an
   t.eq(shown(h).map((n) => n.message).join(), "Anna: Fertig · Anna added 2 commits * abc", "Kommentar und Commits, keine Zuweisungen");
   h.dispose();
 });
+
+RN.suite("Bereit zum Mergen · eigener MR", async (t) => {
+  const h = await RN.loadBackground();
+  h.gl.mrs.push(mr(h, 5, { id: 905, author: h.me, detailed_merge_status: "not_approved" }));
+  await h.warm();
+  const step = async (status) => {
+    h.advance(60000);
+    for (const k of Object.keys(h.notes)) delete h.notes[k];
+    h.gl.mrs[0].detailed_merge_status = status; // updated_at bleibt: Pipeline fertig ändert ihn nicht
+    await h.api.poll();
+    return shown(h);
+  };
+  t.eq((await step("ci_still_running")).length, 0, "Noch nicht fertig: nichts");
+  const ready = await step("mergeable");
+  t.eq(ready.length, 1, "Freigegeben und grün: eine Meldung");
+  t.eq(h.state.history[0].message, "Ready to merge", "Text");
+  t.ok(h.state.history[0].todo, "wartet auf dich (oben im Popup)");
+  t.eq((await step("mergeable")).length, 0, "Nicht noch einmal");
+  t.eq((await step("checking")).length + (await step("mergeable")).length, 0, "GitLab rechnet kurz: keine zweite Meldung");
+  await step("discussions_not_resolved");
+  t.ok(!h.state.history.some((e) => e.mergeable), "Wieder blockiert: Meldung verschwindet aus dem Popup");
+  t.eq((await step("mergeable")).length, 1, "Dann wieder bereit: neue Meldung");
+  h.dispose();
+});
+
+RN.suite("Einzelnen MR stummschalten", async (t) => {
+  const h = await RN.loadBackground();
+  commentedOn(h, 5);
+  h.gl.mrs.push(mr(h, 5));
+  await h.warm();
+  h.state.settings.mutedMrs = [{ url: h.gl.mrs[0].web_url, title: "!5 MR 5", on: true }];
+  h.gl.mrs[0].updated_at = h.iso();
+  h.gl.notes["mr:10:5"] = [note(h, 11, h.other, "Noch eine Meinung")];
+  h.gl.todos.push({ id: 60, action_name: "mentioned", target_type: "MergeRequest",
+    target: { iid: 5, title: "MR 5" }, project: { id: 10 }, author: h.other, created_at: h.iso() });
+  await h.api.poll();
+  t.eq(h.state.history.map((e) => e.message || e.title).join(), "Anna mentioned you", "Kommentar still, To-do kommt");
+
+  h.state.settings.mutedMrs[0].on = false;
+  h.advance(60000);
+  h.gl.mrs[0].updated_at = h.iso();
+  h.gl.notes["mr:10:5"].push(note(h, 12, h.other, "Und noch eine"));
+  await h.api.poll();
+  t.eq(h.state.history[0].message, "Anna: Und noch eine", "Ohne Häkchen: wieder gemeldet");
+  h.dispose();
+});
+
+RN.suite("Bereit zum Mergen · Erstabruf und Kontowechsel melden nichts", async (t) => {
+  const h = await RN.loadBackground();
+  h.gl.mrs.push(mr(h, 5, { id: 905, author: h.me, detailed_merge_status: "mergeable" }));
+  h.state.mergeReady = [1]; // Stand eines anderen Kontos, lastPoll fehlt
+  await h.api.poll();
+  t.eq(shown(h).length, 0, "Schon bereit beim Erstabruf: still");
+  t.eq(h.state.mergeReady.join(), "905", "aber gemerkt");
+  h.dispose();
+});
+
+RN.suite("Stummgeschaltet im Popup, dann Einstellungen gespeichert", async (t) => {
+  const h = await RN.loadBackground();
+  await h.warm();
+  const loaded = [{ url: "https://gitlab.example.test/g/p/-/merge_requests/1", title: "!1", on: true }];
+  h.state.settings.mutedMrs = loaded.concat({ url: "https://gitlab.example.test/g/p/-/merge_requests/2", title: "!2", on: true });
+  await h.api.saveSettings(Object.assign({}, h.state.settings, { token: "", mutedMrs: [], mutedSeen: [loaded[0].url] }));
+  t.eq(h.state.settings.mutedMrs.map((m) => m.title).join(), "!2", "Entfernt bleibt entfernt, neu im Popup bleibt");
+  h.dispose();
+});

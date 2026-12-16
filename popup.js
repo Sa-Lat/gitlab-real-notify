@@ -91,6 +91,10 @@ function render(status) {
   const base = /^https:\/\//i.test(status.url || "") ? status.url : null;
   mrLink.hidden = document.getElementById("mrSep").hidden = !base;
   if (base) mrLink.href = base + "/dashboard/merge_requests";
+  const todos = document.getElementById("todos");
+  todos.hidden = !base || !status.todoCount;
+  if (base) todos.href = base + "/dashboard/todos";
+  todos.textContent = t("openTodos", { n: status.todoCount >= 500 ? "500+" : status.todoCount });
 
   const list = document.getElementById("list");
   list.textContent = "";
@@ -176,10 +180,26 @@ function render(status) {
       // Fokus nicht ins Leere fallen lassen: nächste Zeile oder die vorige.
       const next = li.nextElementSibling || li.previousElementSibling;
       drop(li);
-      if (next) next.querySelector("button.x").focus();
+      if (next) next.querySelector("button.x:not(.hush)").focus(); // nicht die Glocke: Enter würde stummschalten
       chrome.runtime.sendMessage({ type: "dismiss", ids });
     });
-    row.append(a, x);
+    // Stummschalten: keine Aktivität mehr zu diesem MR/Issue (aufheben in den Einstellungen).
+    const hush = document.createElement("button");
+    hush.type = "button";
+    hush.className = "x hush";
+    hush.title = t("muteMr");
+    hush.setAttribute("aria-label", t("muteMrTitle", { title: g[0].title }));
+    hush.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /><path d="M4 4l16 16" /></svg>';
+    hush.addEventListener("click", () => {
+      const next = li.nextElementSibling || li.previousElementSibling;
+      drop(li);
+      if (next) next.querySelector("button.x:not(.hush)").focus(); // nicht die Glocke: Enter würde stummschalten
+      chrome.runtime.sendMessage({ type: "muteMr", url: groupKey(g[0]), title: g[0].title });
+      chrome.runtime.sendMessage({ type: "dismiss", ids });
+    });
+    if (g[0].url) row.append(a, hush, x); // ohne Link gibt es nichts zum Stummschalten
+    else row.append(a, x);
 
     if (solo) {
       li.append(row);

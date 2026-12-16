@@ -65,6 +65,8 @@ function relabel() {
 let namespaces = [];   // [{ path, on }]
 let ignoreLabels = []; // [{ name, on }]
 let ignoreUsers = [];  // [{ name, on }], Benutzername ohne @
+let mutedMrs = [];     // [{ url, title, on }], im Popup stummgeschaltet
+let mutedSeen = [];    // URLs beim Laden; was danach im Popup dazukam, bleibt beim Speichern
 let importantLabels = []; // [{ name, on }], im Popup hervorgehoben
 let resolved = {};     // path -> { kind, id } | null (nicht gefunden)
 
@@ -139,7 +141,8 @@ function renderRows(listEl, items, key, tagOf) {
       renderRows(listEl, items, key, tagOf);
       // Fokus nicht ins Leere fallen lassen: nächste Zeile, sonst das Eingabefeld.
       const rest = listEl.querySelectorAll("button.x");
-      (rest[Math.min(i, rest.length - 1)] || listEl.parentElement.querySelector(".add input")).focus();
+      const next = rest[Math.min(i, rest.length - 1)] || listEl.parentElement.querySelector(".add input");
+      if (next) next.focus(); // Stummgeschaltete MRs haben kein Eingabefeld
     });
     li.appendChild(x);
     listEl.appendChild(li);
@@ -157,6 +160,7 @@ function renderMr() {
   renderRows(document.getElementById("nsList"), namespaces, "path", nsTag);
   renderRows(document.getElementById("lblList"), ignoreLabels, "name");
   renderRows(document.getElementById("userList"), ignoreUsers, "name");
+  renderRows(document.getElementById("mutedList"), mutedMrs, "title");
   renderRows(document.getElementById("hotList"), importantLabels, "name");
 }
 
@@ -234,6 +238,9 @@ async function load() {
   namespaces = status.newMrs.namespaces.map((n) => Object.assign({}, n));
   ignoreLabels = status.newMrs.ignoreLabels.map((l) => Object.assign({}, l));
   ignoreUsers = (status.ignoreUsers || []).map((u) => Object.assign({}, u));
+  mutedMrs = (status.mutedMrs || []).map((m) => Object.assign({}, m));
+  mutedSeen = mutedMrs.map((m) => m.url);
+  document.getElementById("mutedBox").hidden = !mutedMrs.length;
   importantLabels = (status.importantLabels || []).map((l) => Object.assign({}, l));
   resolved = status.nsResolved;
   relabel();
@@ -283,7 +290,7 @@ saveBtn.addEventListener("click", async () => {
   say(t("checking"), true);
   const res = await chrome.runtime.sendMessage({
     type: "save",
-    settings: { url, token: tokenEl.value, interval: Number(intervalEl.value), lang: langEl.value, ignoreUsers, importantLabels,
+    settings: { url, token: tokenEl.value, interval: Number(intervalEl.value), lang: langEl.value, ignoreUsers, importantLabels, mutedMrs, mutedSeen,
       reviewRequestOnly: reviewOnly.checked,
       quiet: { enabled: quietOn.checked, from: quietFrom.value, to: quietTo.value, weekend: quietWeekend.checked },
       newMrs: { enabled: mrOn.checked, namespaces, ignoreLabels,

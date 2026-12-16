@@ -5,6 +5,17 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.11.0 — 2026-12-16
+
+- **Bereit zum Mergen:** eine Meldung, sobald dein eigener MR gemergt werden
+  kann (freigegeben, Pipeline grün, nichts offen) — oben im Popup als „wartet
+  auf dich“. Kommt wieder, wenn er erneut blockiert und dann wieder bereit ist.
+- **Offene To-dos** oben im Popup: „3 offene To-dos in GitLab“, Link auf die
+  To-do-Liste in GitLab. Bleibt, auch wenn die Meldung weggeklickt ist.
+- **Einzelnen MR stummschalten:** durchgestrichene Glocke neben dem × im
+  Popup. Danach keine Aktivität und keine Erinnerungen mehr zu diesem MR,
+  To-dos kommen weiter. Geht auch für Issues; aufheben in den Einstellungen unter „Stummgeschaltet“.
+
 ## 0.10.0 — 2026-12-16
 
 - **Weniger Rauschen in MRs, in denen du nur kommentiert hast:** dort kommen

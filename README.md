@@ -47,6 +47,7 @@ only commented, you get the replies and merge/close:
 | Draft removed, ready for review | Marked as ready by Anna |
 | Merged (with who approved) | Merged by Anna · approved by Ben |
 | Closed / reopened | Closed by Anna |
+| Your MR can be merged (approved, pipeline passed, nothing open) | Ready to merge |
 
 Everything that happens on one MR between two checks becomes **one**
 notification, e.g. “Merged by Anna · approved by Ben · Anna added 2 commits”.
@@ -84,6 +85,9 @@ as “!” on the icon and as a message in the popup.
 
 ## The popup
 
+- **Open to-dos:** on top, “3 open to-dos in GitLab”, a link to your GitLab
+  to-do list. It counts what is still pending in GitLab, so it stays after you
+  clicked a notification away, until you mark the to-do done there.
 - **One entry per MR or issue** (up to 200 notifications), newest first: the
   title once, below it at most two events and “and N more”. An MR with a
   single event stays one plain row. MRs waiting for
@@ -98,7 +102,9 @@ as “!” on the icon and as a message in the popup.
   fit is counted as “+N”. Your **important labels** are highlighted and always
   come first.
 - **Click** the title or an event to open it in GitLab; the whole MR leaves
-  the list. **×** removes it without opening.
+  the list. **×** removes it without opening. The **crossed-out bell** next to
+  it mutes that MR or issue for good: no more activity or reminders, to-dos
+  still come. Muted ones are listed in the settings, where you can unmute them.
 - **Open all** opens every notification in a background tab, one per MR or
   issue, and takes them off the list.
 - **Clear done** asks GitLab and removes what needs nothing from you anymore:
@@ -211,6 +217,8 @@ REST API and works it out itself:
    flag with what it saw last time.
 4. **New MRs** in the chosen groups/projects, if switched on. Once a day, one
    more request per group/project for MRs without a reviewer (reminder).
+5. **Your open MRs** (one request): which can be merged now. A finished
+   pipeline doesn't change an MR's `updated_at`, so step 3 wouldn't see it.
 
 Details:
 

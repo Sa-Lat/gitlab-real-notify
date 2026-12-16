@@ -63,7 +63,7 @@
   }
   a.event.unread .title { font-weight: 700; color: var(--ink); }
   /* Gelesene etwas zurücknehmen — im Dunkelmodus wirkt 400 sonst fast wie fett. */
-  .title { padding-right: 28px; font-size: 15px; line-height: 1.35; color: var(--label);
+  .title { padding-right: 56px; font-size: 15px; line-height: 1.35; color: var(--label);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Genau eine Zeile: Labels, die nicht mehr passen, brechen in eine zweite
      Zeile um, die abgeschnitten ist — sie fehlen ganz statt halb. Alle stehen im Tooltip. */
@@ -121,6 +121,17 @@
   .row:hover button.x { color: var(--muted); }
   button.x:hover { color: var(--accent-ink); background: var(--hover); }
   button.x:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
+  /* Stummschalten: links neben dem ×, gleiche Zurückhaltung. */
+  button.x.hush { right: 28px; padding: 5px; }
+  button.x.hush svg { width: 18px; height: 18px; display: block; }
+
+  /* Offene To-dos in GitLab: die Arbeitsliste, die nach einem Klick nicht verschwindet. */
+  a.todos {
+    display: block; margin-bottom: 8px; padding: 6px 12px; border-radius: 10px;
+    background: var(--tally-bg); color: var(--accent-ink); font-size: 14px; font-weight: 600; text-decoration: none;
+  }
+  a.todos:hover { text-decoration: underline; }
+  a.todos:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 
   button.link {
     border: none; background: none; padding: 0; cursor: pointer;
@@ -168,6 +179,7 @@
   </div>
 
   <p class="error" id="error" hidden role="alert"></p>
+  <a class="todos" id="todos" href="#" target="_blank" rel="noopener" hidden></a>
   <ul id="list"></ul>
   <p class="empty" id="empty" hidden data-i18n="nothingNew">Nothing new yet</p>
 

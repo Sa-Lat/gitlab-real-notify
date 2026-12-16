@@ -73,8 +73,11 @@ function tx(key, vars) {
 let ignored = new Set();
 // Wichtige Labels (Einstellungen): stehen an der Meldung vorn und fallen beim Kürzen nie weg.
 let isImportant = () => false;
+// Im Popup stummgeschaltete MRs (Link ohne #…): keine Aktivität, keine Erinnerung; To-dos kommen weiter.
+let quietMrs = new Set();
 function loadIgnored(settings) {
   ignored = new Set(((settings && settings.ignoreUsers) || []).filter((u) => u.on).map((u) => u.name.toLowerCase()));
+  quietMrs = new Set(((settings && settings.mutedMrs) || []).filter((m) => m.on !== false).map((m) => m.url));
   isImportant = importantMatcher(settings && settings.importantLabels); // mit * als Platzhalter
 }
 function muted(user) {
@@ -411,7 +414,7 @@ async function checkNewMrs(settings, me, since, now, resolved, state, events, hu
       // Auch ohne Änderung seit dem Stichtag: ein langer Draft, gestern auf
       // Ready gesetzt, wartet erst seit gestern. Ohne Datum: nie.
       if (!(Date.parse(x.created_at) <= cutoff) || !(Date.parse(x.updated_at) <= cutoff)) continue;
-      if (ignored(x) || involved(x) || muted(x.author)) continue;
+      if (ignored(x) || involved(x) || muted(x.author) || quietMrs.has(x.web_url)) continue;
       reminded.add(x.id);
       events.push(staleEvent(x, path, now));
     }
@@ -587,7 +590,7 @@ async function pollNow() {
         }
       }
       const ev = itemEvent(it, stateEv || readyEv, comments, system);
-      if (ev) events.push(Object.assign(ev, { labels: labelsOf(x.labels) }));
+      if (ev && !quietMrs.has(x.web_url)) events.push(Object.assign(ev, { labels: labelsOf(x.labels) }));
       if (notes.length) it.noteId = Math.max(it.noteId || 0, ...notes.map((n) => n.id));
     }
 
@@ -595,7 +598,26 @@ async function pollNow() {
       if (it.touched < started - WATCH_DAYS * DAY) delete items[k];
     }
 
-    // 5. Neue MRs in ausgewählten Gruppen/Projekten (falls eingeschaltet)
+    // 5. Eigene MRs, die jetzt gemergt werden können (alle Freigaben, Pipeline
+    //    grün, nichts offen). Eigene Abfrage ohne updated_after: eine fertige
+    //    Pipeline ändert updated_at des MRs nicht. Solange GitLab noch rechnet
+    //    (checking …), bleibt der alte Stand — sonst käme die Meldung doppelt.
+    const wasReady = new Set(s.mergeReady || []);
+    const mergeReady = [];
+    const readyUrls = new Set(); // für den Verlauf: „Bereit zum Mergen“ nur, solange es stimmt
+    for (const x of await pages(settings, "merge_requests", { scope: "all", author_id: me.id, state: "opened" }, 2)) {
+      const st = x.detailed_merge_status;
+      const ready = st === "mergeable" || (wasReady.has(x.id) && /^(checking|unchecked|preparing|approvals_syncing)$/.test(st || ""));
+      if (!ready) continue;
+      mergeReady.push(x.id);
+      readyUrls.add(x.web_url);
+      if (!first && s.mergeReady && !wasReady.has(x.id) && !quietMrs.has(x.web_url)) {
+        events.push({ title: refOf("mr", x.iid) + " " + plain(x.title, 80), message: tx("mergeable"),
+          url: safeUrl(x.web_url), todo: true, mergeable: true, labels: labelsOf(x.labels) });
+      }
+    }
+
+    // 6. Neue MRs in ausgewählten Gruppen/Projekten (falls eingeschaltet)
     const nsResolved = s.nsResolved || {};
     const newMr = s.newMr || { base: {}, seen: {} };
     const hush = quietNow(settings, s.muteUntil, started);
@@ -611,14 +633,15 @@ async function pollNow() {
     // Ruhezeit: Meldungen landen still im Verlauf (held merkt sich, dass
     // etwas kam); danach gibt es eine Sammelmeldung über das Ungelesene.
     const update = {
-      me, items, todoIds: todos.map((t) => t.id), nsResolved, newMr,
+      me, items, todoIds: todos.map((t) => t.id), nsResolved, newMr, mergeReady,
       lastPoll: started, error: null, pauseUntil: 0,
       held: hush && (!!s.held || stamped.length > 0)
     };
     // Eine neue Erinnerung ersetzt die von gestern zum selben MR.
     const reminded = new Set(stamped.filter((e) => e.stale).map(groupKey));
-    const kept = (s.history || []).filter((e) => !(e.stale && reminded.has(groupKey(e))));
-    if (stamped.length) update.history = stamped.slice().reverse().concat(kept).slice(0, HISTORY_MAX);
+    // Ebenso raus: „Bereit zum Mergen“, wenn der MR wieder blockiert ist (Freigabe zurück, neuer Push …).
+    const kept = (s.history || []).filter((e) => !(e.stale && reminded.has(groupKey(e))) && !(e.mergeable && !readyUrls.has(groupKey(e))));
+    if (stamped.length || kept.length < (s.history || []).length) update.history = stamped.slice().reverse().concat(kept).slice(0, HISTORY_MAX);
     await chrome.storage.local.set(update);
     const unread = (update.history || s.history || []).filter((e) => !e.read).length;
     await notify(hush ? [] : stamped, started, !hush && s.held ? unread : 0);
@@ -859,6 +882,12 @@ function cleanList(list, key) {
     .filter((x) => x[key] && !seen.has(x[key]) && seen.add(x[key]));
 }
 
+function mutedList(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter((m) => m && safeUrl(m.url) && !seen.has(m.url) && seen.add(m.url))
+    .map((m) => ({ url: m.url, title: plain(m.title || m.url, 80), on: m.on !== false }));
+}
+
 // Speichern. Der Polling-Stand wird nur verworfen, wenn sich Instanz oder
 // Konto ändern — ein neuer Token fürs selbe Konto (abgelaufen über Nacht)
 // oder geänderte MR-Optionen dürfen nichts verlieren.
@@ -879,6 +908,11 @@ async function saveSettings(input) {
       to: /^\d\d:\d\d$/.test(q.to) ? q.to : "08:00"
     },
     reviewRequestOnly: input.reviewRequestOnly != null ? !!input.reviewRequestOnly : !!old.reviewRequestOnly,
+    // Die Einstellungsseite kennt nur, was sie geladen hat (mutedSeen): inzwischen
+    // im Popup stummgeschaltete MRs bleiben, statt beim Speichern zu verschwinden.
+    mutedMrs: mutedList(input.mutedMrs
+      ? input.mutedMrs.concat((old.mutedMrs || []).filter((m) => !(input.mutedSeen || []).includes(m.url)))
+      : old.mutedMrs),
     importantLabels: cleanList(input.importantLabels || old.importantLabels, "name"),
     ignoreUsers: cleanList((input.ignoreUsers || old.ignoreUsers || []).map((u) => ({ name: String(u.name || "").replace(/^@/, "").toLowerCase(), on: u.on })), "name"),
     newMrs: {
@@ -961,7 +995,7 @@ chrome.notifications.onClicked.addListener(openEvent);
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === "status") {
-      const s = await chrome.storage.local.get(["settings", "me", "lastPoll", "error", "history", "nsResolved", "muteUntil"]);
+      const s = await chrome.storage.local.get(["settings", "me", "lastPoll", "error", "history", "nsResolved", "muteUntil", "todoIds"]);
       const settings = s.settings || { url: "", token: "" };
       sendResponse({
         url: settings.url,
@@ -972,6 +1006,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         staleHours: STALE_HOURS,
         ignoreUsers: settings.ignoreUsers || [],
         reviewRequestOnly: !!settings.reviewRequestOnly,
+        mutedMrs: settings.mutedMrs || [],
+        todoCount: (s.todoIds || []).length,
         importantLabels: settings.importantLabels || [],
         quiet: settings.quiet || { enabled: false, from: "19:00", to: "08:00", weekend: false },
         muteUntil: s.muteUntil > Date.now() ? s.muteUntil : 0,
@@ -991,6 +1027,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ ok: true });
     } else if (msg.type === "dismiss") {
       await dismiss(msg.ids || null); // null = alle
+      sendResponse({ ok: true });
+    } else if (msg.type === "muteMr") {
+      // Einen MR stummschalten; aufheben in den Einstellungen.
+      await serial(async () => {
+        const { settings } = await chrome.storage.local.get("settings");
+        // Neu vorn: mutedList() behält den ersten — sonst gewänne ein abgehakter alter Eintrag.
+        settings.mutedMrs = mutedList([{ url: msg.url, title: msg.title }].concat(settings.mutedMrs || []));
+        await chrome.storage.local.set({ settings });
+      });
       sendResponse({ ok: true });
     } else if (msg.type === "mute") {
       // Eigener Schlüssel, den pollNow() nicht schreibt — braucht kein serial().
