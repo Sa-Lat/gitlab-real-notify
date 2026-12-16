@@ -35,14 +35,15 @@ tracking: see [Security and privacy](#security-and-privacy).
 
 **Activity on MRs and issues you're involved in.** Those are MRs and issues
 you created, are assigned to or review, threads you commented on (until 30
-days without activity) and the targets of your to-dos:
+days without activity) and the targets of your to-dos. Pushes, approvals and
+“ready” only come for MRs you created, are assigned to or review; where you
+only commented, you get the replies and merge/close:
 
 | Event | Example |
 | --- | --- |
 | New comments | Anna: Looks good, but please add tests · or “Anna, Ben: 4 new comments · Looks good, but …” |
 | New commits pushed | Anna added 3 commits |
 | Approved / approval revoked | Ben approved this merge request |
-| Review requested from someone / assigned to someone | Anna requested review from @ben |
 | Draft removed, ready for review | Marked as ready by Anna |
 | Merged (with who approved) | Merged by Anna · approved by Ben |
 | Closed / reopened | Closed by Anna |
@@ -74,7 +75,8 @@ MR you clicked away comes back the next morning until someone takes it.
   time”, only if something is still unread.
 
 **Not notified:** your own actions and those of your alternative bot users;
-label, milestone and description changes; mentions a second time as a
+label, milestone and description changes; review requests and assignments
+to others; mentions a second time as a
 comment (they come as a to-do); with “wait for the review request” on, pushes
 and comments by the author of an MR you review, until they request your
 review (again). Connection problems don't pop up: they show

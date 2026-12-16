@@ -38,8 +38,8 @@ const RN = (function () {
         (!q.get("state") || x.state === q.get("state"));
       const mine = (x) =>
         (!q.get("author_id") || x.author.id === Number(q.get("author_id"))) &&
-        (!q.get("assignee_id") || (x.assignee_ids || []).includes(Number(q.get("assignee_id")))) &&
-        (!q.get("reviewer_id") || (x.reviewer_ids || []).includes(Number(q.get("reviewer_id"))));
+        (!q.get("assignee_id") || (x.assignees || []).some((a) => a.id === Number(q.get("assignee_id")))) &&
+        (!q.get("reviewer_id") || (x.reviewers || []).some((r) => r.id === Number(q.get("reviewer_id"))));
       let m;
       if (path === "user") return gl.me;
       if (path === "todos") return gl.todos;

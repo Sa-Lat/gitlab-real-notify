@@ -53,7 +53,8 @@ const IIDS_PER_CALL = 50; // hält die URL kurz
 // Label-, Meilenstein- und Beschreibungsänderungen gehören nicht dazu.
 // Gemergt/geschlossen kommen nicht als Notiz, sondern aus dem Statuswechsel.
 // „Draft entfernt“ steht nicht hier: das erkennt pollNow() am Feld `draft`.
-const SYSTEM_NOTE_RE = /^(added \d+ (new )?commits?|approved this merge request|unapproved this merge request|requested review from|assigned to)/i;
+// Zuweisungen an andere fehlen bewusst: was dich betrifft, kommt als To-do.
+const SYSTEM_NOTE_RE = /^(added \d+ (new )?commits?|approved this merge request|unapproved this merge request)/i;
 // Nur um herauszufinden, wer das Draft entfernt hat. GitLab schreibt
 // „marked this merge request as **ready**“, ältere Versionen „… as ready“
 // oder „unmarked as a **Work In Progress**“.
@@ -546,6 +547,10 @@ async function pollNow() {
       const fresh = notes.filter((n) => it.noteId ? n.id > it.noteId : Date.parse(n.created_at) > sinceMs);
       // „Erst bei Review-Anfrage“: in MRs, die du reviewst, schweigt der Autor,
       // bis er dich (erneut) um ein Review bittet — das kommt als To-do.
+      // Nur kommentiert (oder Ziel eines To-dos): Antworten und Statuswechsel,
+      // keine Pushes, Freigaben und Ready-Meldungen.
+      const isMe = (u) => !!u && u.id === me.id;
+      const involved = isMe(x.author) || isMe(x.assignee) || (x.assignees || []).some(isMe) || (x.reviewers || []).some(isMe);
       const waitForAuthor = settings.reviewRequestOnly && kind === "mr" && x.author && x.author.id !== me.id
         && (x.reviewers || []).some((r) => r.id === me.id);
       // Freigabe und Merge in derselben Abfrage: die Freigabe geht in der
@@ -556,7 +561,8 @@ async function pollNow() {
       for (const n of fresh.sort((a, b) => a.id - b.id)) { // IDs steigen, Zeitstempel können gleich sein
         if (!relevantNote(n, me) || (waitForAuthor && n.author.id === x.author.id)) continue;
         if (merged && n.system && /^approved this merge request/i.test(n.body || "")) approvers.push(n.author.name);
-        else (n.system ? system : comments).push(n);
+        else if (!n.system) comments.push(n);
+        else if (involved) system.push(n);
       }
       if (stateEv) {
         const merger = x.merge_user || x.merged_by;
@@ -567,7 +573,7 @@ async function pollNow() {
       // in der Systemnotiz; eigene und die von Bot-Nutzern werden nicht gemeldet.
       // Fehlt die Notiz und der MR ist deiner, warst es vermutlich du.
       let readyEv = null;
-      if (wasDraft === true && it.draft === false && !stateEv) {
+      if (involved && wasDraft === true && it.draft === false && !stateEv) {
         const n = fresh.find((n) => n.system && READY_NOTE_RE.test(n.body || ""));
         const actor = n ? n.author : null;
         const mine = actor ? actor.id === me.id || muted(actor) : x.author && x.author.id === me.id;

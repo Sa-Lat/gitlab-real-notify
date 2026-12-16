@@ -73,8 +73,8 @@ RN.suite("Neue Kommentare im beobachteten Thread", async (t) => {
   await h.api.poll();
   const msgs = shown(h).map((n) => n.message);
   t.eq(msgs.length, 1, "Eine Meldung für den MR", msgs);
-  t.eq(msgs[0], "Anna: 2 new comments · Anna added 2 commits * abc",
-    "Kommentare (zwei, @maxi zählt mit) und Commits zusammen", msgs);
+  t.eq(msgs[0], "Anna: 2 new comments · Sieht gut aus, aber bitte Tests",
+    "Nur kommentiert: Kommentare (zwei, @maxi zählt mit), keine Commits", msgs);
   t.ok(!msgs.some((m) => m.includes("Mache ich")), "Eigener Kommentar nicht gemeldet");
   t.ok(!msgs.some((m) => m.includes("@max schau")), "Erwähnung nicht doppelt (kommt als Todo)");
   t.ok(!msgs.some((m) => m.includes("description")), "Beschreibungsänderung nicht gemeldet");
@@ -129,7 +129,7 @@ RN.suite("Kein HTML und Markdown im Text", async (t) => {
 RN.suite("Neu entdeckter MR als Reviewer", async (t) => {
   const h = await RN.loadBackground();
   await h.warm();
-  h.gl.mrs.push(mr(h, 7, { reviewer_ids: [1] }));
+  h.gl.mrs.push(mr(h, 7, { reviewers: [h.me] }));
   h.gl.notes["mr:10:7"] = [
     note(h, 20, h.other, "Vor der letzten Abfrage", { created_at: h.iso(RN.START - 10 * 60000) }),
     note(h, 21, h.other, "Bitte drüberschauen")
@@ -774,10 +774,10 @@ RN.suite("Draft entfernt bei beteiligten MRs", async (t) => {
   const h = await RN.loadBackground();
   // !5: ich bin Reviewer · !6: ich bin Reviewer, alte GitLab-Notiz fehlt · !7: meiner, ich setze ihn auf Ready · !8: Ready + Kommentar
   h.gl.mrs.push(
-    mr(h, 5, { draft: true, reviewer_ids: [1] }),
-    mr(h, 6, { draft: true, reviewer_ids: [1] }),
+    mr(h, 5, { draft: true, reviewers: [h.me] }),
+    mr(h, 6, { draft: true, reviewers: [h.me] }),
     mr(h, 7, { draft: true, author: h.me }),
-    mr(h, 8, { draft: true, reviewer_ids: [1] }),
+    mr(h, 8, { draft: true, reviewers: [h.me] }),
     mr(h, 9, { draft: true, author: h.me }));
   await h.warm();
   for (const x of h.gl.mrs) Object.assign(x, { draft: false, updated_at: h.iso() });
@@ -850,7 +850,7 @@ RN.suite("Eine Systemmeldung pro MR", async (t) => {
 RN.suite("Erst bei Review-Anfrage · Autor schweigt in MRs, die du reviewst", async (t) => {
   const h = await RN.loadBackground();
   const ben = { id: 3, username: "ben", name: "Ben" };
-  h.gl.mrs.push(mr(h, 5, { reviewers: [h.me], reviewer_ids: [h.me.id] }));
+  h.gl.mrs.push(mr(h, 5, { reviewers: [h.me] }));
   await h.warm();
   const step = async (notes) => {
     h.advance(60000);
@@ -877,5 +877,21 @@ RN.suite("Erst bei Review-Anfrage · Autor schweigt in MRs, die du reviewst", as
 
   h.gl.mrs[0].author = h.me;
   t.eq((await step([note(h, 15, h.other, "Frage an dich")])).length, 1, "Eigene MRs: unverändert");
+  h.dispose();
+});
+
+RN.suite("Beteiligt (Assignee): auch Commits und Freigaben, keine Zuweisungen an andere", async (t) => {
+  const h = await RN.loadBackground();
+  h.gl.mrs.push(mr(h, 5, { assignees: [h.me] }));
+  await h.warm();
+  h.gl.mrs[0].updated_at = h.iso();
+  h.gl.notes["mr:10:5"] = [
+    note(h, 11, h.other, "Fertig"),
+    note(h, 12, h.other, "added 2 commits\n\n* abc", { system: true }),
+    note(h, 13, h.other, "requested review from @ben", { system: true }),
+    note(h, 14, h.other, "assigned to @ben", { system: true })
+  ];
+  await h.api.poll();
+  t.eq(shown(h).map((n) => n.message).join(), "Anna: Fertig · Anna added 2 commits * abc", "Kommentar und Commits, keine Zuweisungen");
   h.dispose();
 });

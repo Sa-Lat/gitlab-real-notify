@@ -5,6 +5,15 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.10.0 — 2026-12-16
+
+- **Weniger Rauschen in MRs, in denen du nur kommentiert hast:** dort kommen
+  nur noch Kommentare (Antworten) und Merge/Close/Reopen. Pushes, Freigaben
+  und „Ready“ nur noch in MRs, die du erstellt hast, die dir zugewiesen sind
+  oder die du reviewst.
+- „Review angefordert von @ben“ und „zugewiesen an @ben“ werden nicht mehr
+  gemeldet; was dich betrifft, kommt als To-do.
+
 ## 0.9.0 — 2026-12-16
 
 - **Neue Option „In MRs, die ich reviewe: auf die Review-Anfrage warten“**
