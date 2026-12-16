@@ -5,6 +5,17 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.12.0 — 2026-12-16
+
+- **Kommentare sammeln, bis Ruhe ist:** Kommentare und Pushes in einem MR oder
+  Issue kommen erst, wenn dort 10 Minuten nichts mehr dazukam — spätestens
+  nach einer Stunde. Wer Review-Threads einzeln abarbeitet, erzeugt so eine
+  Meldung („Max: 11 neue Kommentare“) statt vieler. Merge, Close, Reopen,
+  „Ready“ und Freigaben kommen weiter sofort (mit allem, was gerade
+  zurückgehalten war), To-dos sowieso.
+- Solange etwas zurückgehalten wird, fragt die Extension diesen MR bei jeder
+  Abfrage mit ab (eine Anfrage pro Projekt).
+
 ## 0.11.1 — 2026-12-16
 
 - Popup ruhiger: die Glocke zum Stummschalten erscheint nur beim Überfahren

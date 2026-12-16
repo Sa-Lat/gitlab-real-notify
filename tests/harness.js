@@ -128,7 +128,11 @@ const RN = (function () {
 
   async function loadBackground(opts) {
     const o = opts || {};
-    const src = await fetchSource("../background.js");
+    // Sammeln bis Ruhe ist in fast allen Suiten aus: sie legen Kommentare „jetzt“
+    // an und fragen sofort ab. Die Suite dafür schaltet es mit { settle: true } ein.
+    const raw = await fetchSource("../background.js");
+    const src = o.settle ? raw : raw.replace("const SETTLE_MS = 10 * 60000;", "const SETTLE_MS = 0;");
+    if (!o.settle && src === raw) throw new Error("SETTLE_MS nicht gefunden");
     // Wie im Firefox-Build: i18n.js vorweg, dann braucht background.js kein importScripts.
     const i18n = await fetchSource("../i18n.js");
     let now = START;

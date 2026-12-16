@@ -961,3 +961,40 @@ RN.suite("Stummgeschaltet im Popup, dann Einstellungen gespeichert", async (t) =
   t.eq(h.state.settings.mutedMrs.map((m) => m.title).join(), "!2", "Entfernt bleibt entfernt, neu im Popup bleibt");
   h.dispose();
 });
+
+RN.suite("Sammeln bis Ruhe · Kommentare peu à peu", async (t) => {
+  const h = await RN.loadBackground({ settle: true });
+  commentedOn(h, 5);
+  h.gl.mrs.push(mr(h, 5, { assignees: [h.me] }));
+  await h.warm();
+  const write = async (id, body, extra) => {
+    h.gl.mrs[0].updated_at = h.iso();
+    h.gl.notes["mr:10:5"] = (h.gl.notes["mr:10:5"] || []).concat(note(h, id, h.other, body, extra));
+  };
+  const poll = async (min) => { h.advance(min * 60000); for (const k of Object.keys(h.notes)) delete h.notes[k]; await h.api.poll(); return shown(h); };
+
+  await write(11, "jo, mach ich");
+  t.eq((await poll(1)).length, 0, "Gerade geschrieben: noch nichts");
+  await write(12, "passt");
+  await write(13, "added 1 commit\n\n* abc", { system: true });
+  t.eq((await poll(5)).length, 0, "Er schreibt und pusht weiter: noch nichts");
+  const done = await poll(11); // MR ändert sich nicht mehr
+  t.eq(done.length, 1, "10 Minuten Ruhe: eine Meldung");
+  t.eq(h.state.history[0].message, "Anna: 2 new comments · Anna added 1 commit * abc", "mit allem, was sich angesammelt hat");
+  t.eq((await poll(1)).length, 0, "und nicht noch einmal");
+
+  const before = h.state.history.length;
+  for (let i = 0; i < 14; i++) { await write(20 + i, "noch was " + i); await poll(5); } // 70 Minuten ohne Pause
+  t.eq(h.state.history.length, before + 1, "Schreibt er ohne Pause weiter: nach einer Stunde trotzdem eine Meldung");
+  t.ok(/new comments/.test(h.state.history[0].message), "mit den gesammelten Kommentaren", h.state.history[0].message);
+
+  await write(35, "noch eine Frage");
+  await write(36, "approved this merge request", { system: true });
+  t.eq((await poll(1)).length, 1, "Freigabe kommt sofort, mit dem Kommentar");
+  t.eq(h.state.history[0].message, "Anna: 3 new comments · Anna approved this merge request", "mit allem, was noch zurückgehalten war");
+
+  await write(40, "letzter");
+  h.gl.mrs[0].state = "merged";
+  t.eq((await poll(1)).length, 1, "Merge kommt sofort, mit dem Kommentar");
+  h.dispose();
+});

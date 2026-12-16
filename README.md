@@ -49,6 +49,12 @@ only commented, you get the replies and merge/close:
 | Closed / reopened | Closed by Anna |
 | Your MR can be merged (approved, pipeline passed, nothing open) | Ready to merge |
 
+**Comments and pushes wait until things calm down:** they come once nothing
+new has happened on that MR for 10 minutes (at the latest after an hour), so
+someone answering review threads one by one gives you one notification, “Max:
+11 new comments”, not five. Merge, close, reopen, “ready” and approvals come
+right away, with whatever was held back.
+
 Everything that happens on one MR between two checks becomes **one**
 notification, e.g. “Merged by Anna · approved by Ben · Anna added 2 commits”.
 Later events on the same MR or issue replace that pop-up instead of adding a
@@ -213,7 +219,8 @@ REST API and works it out itself:
    issues are watched for 30 days after the last activity.
 3. **What changed** (`updated_after` on your MRs, issues and watched ones):
    for each changed item it fetches the new notes and compares state and draft
-   flag with what it saw last time.
+   flag with what it saw last time. While comments on an item are being held
+   back (until 10 minutes of quiet), that item is queried on every check.
 4. **New MRs** in the chosen groups/projects, if switched on. Once a day, one
    more request per group/project for MRs without a reviewer (reminder).
 5. **Your open MRs** (one request): which can be merged now. A finished

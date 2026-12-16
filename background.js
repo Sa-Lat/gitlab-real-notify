@@ -48,6 +48,11 @@ const STALE_DEFAULT = 24;
 // einstellbar machen, wenn jemand früher oder später anfängt.
 const STALE_FROM_HOUR = 8;
 const IIDS_PER_CALL = 50; // hält die URL kurz
+// Sammeln bis Ruhe: Kommentare und Pushes in einem MR/Issue kommen erst, wenn
+// dort so lange nichts mehr dazukam — wer Threads einzeln abarbeitet, erzeugt
+// eine Meldung statt vieler. Spätestens nach SETTLE_MAX_MS kommt sie trotzdem.
+const SETTLE_MS = 10 * 60000;
+const SETTLE_MAX_MS = 60 * 60000;
 
 // Systemnotizen, für die GitLab bei „Participate“ auch eine Mail schickt.
 // Label-, Meilenstein- und Beschreibungsänderungen gehören nicht dazu.
@@ -506,14 +511,16 @@ async function pollNow() {
     const groups = {};
     for (const [k, it] of Object.entries(items)) {
       if (changed.has(k)) continue;
-      const g = groups[it.pid + "/" + it.kind] || (groups[it.pid + "/" + it.kind] = { pid: it.pid, kind: it.kind, iids: [] });
+      // Zurückgehaltene ohne updated_after: kommt nichts mehr dazu, ändert sich der MR nicht — genau dann sind sie fällig.
+      const gk = it.pid + "/" + it.kind + (it.hold ? "/hold" : "");
+      const g = groups[gk] || (groups[gk] = { pid: it.pid, kind: it.kind, hold: !!it.hold, iids: [] });
       g.iids.push(it.iid);
     }
     for (const g of Object.values(groups)) {
       const path = "projects/" + g.pid + (g.kind === "mr" ? "/merge_requests" : "/issues");
       for (let i = 0; i < g.iids.length; i += IIDS_PER_CALL) {
         const iids = g.iids.slice(i, i + IIDS_PER_CALL);
-        for (const x of await pages(settings, path, { "iids[]": iids, updated_after: since })) take(x, g.kind);
+        for (const x of await pages(settings, path, g.hold ? { "iids[]": iids } : { "iids[]": iids, updated_after: since })) take(x, g.kind);
       }
     }
 
@@ -589,6 +596,18 @@ async function pollNow() {
           };
         }
       }
+      // Noch Bewegung (letzter Kommentar/Push jünger als SETTLE_MS)? Dann
+      // zurückhalten und noteId stehen lassen: die nächste Abfrage holt alles
+      // zusammen. Statuswechsel (Merge, Close, Ready) und Freigaben gehen sofort
+      // raus — eine Freigabe käme sonst nach „Bereit zum Mergen“.
+      const approval = system.some((n) => /^(un)?approved this merge request/i.test(n.body || ""));
+      const times = comments.concat(system).map((n) => Date.parse(n.created_at) || 0);
+      if (!stateEv && !readyEv && !approval && times.length && Math.max(...times) > started - SETTLE_MS && Math.min(...times) > started - SETTLE_MAX_MS) {
+        it.hold = true;
+        if (!it.noteId) it.noteId = Math.min(...fresh.map((n) => n.id)) - 1; // sonst rutschen sie unter sinceMs weg
+        continue;
+      }
+      delete it.hold;
       const ev = itemEvent(it, stateEv || readyEv, comments, system);
       if (ev && !quietMrs.has(x.web_url)) events.push(Object.assign(ev, { labels: labelsOf(x.labels) }));
       if (notes.length) it.noteId = Math.max(it.noteId || 0, ...notes.map((n) => n.id));
