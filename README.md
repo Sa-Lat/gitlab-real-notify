@@ -75,7 +75,9 @@ MR you clicked away comes back the next morning until someone takes it.
 
 **Not notified:** your own actions and those of your alternative bot users;
 label, milestone and description changes; mentions a second time as a
-comment (they come as a to-do). Connection problems don't pop up: they show
+comment (they come as a to-do); with “wait for the review request” on, pushes
+and comments by the author of an MR you review, until they request your
+review (again). Connection problems don't pop up: they show
 as “!” on the icon and as a message in the popup.
 
 ## The popup
@@ -115,6 +117,10 @@ as “!” on the icon and as a message in the popup.
 - **Quiet time:** a time window (may span midnight) and/or the whole weekend
   without pop-ups, by your computer's clock. Everything still lands in the
   list and the badge; afterwards you get one summary.
+- **In MRs I review: wait for the review request** (off by default): the
+  author's pushes and comments stay quiet, replies in your threads too, until
+  they request your review (again); that comes as a to-do. Mentions, “marked
+  as ready”, merge/close and other reviewers' comments still come.
 - **Important labels:** highlighted in the popup and always shown first. `*` is
   a wildcard, e.g. `workflow::*` or `*SLA*`.
 - **Alternative bot users:** accounts that act for you, e.g. a bot commenting

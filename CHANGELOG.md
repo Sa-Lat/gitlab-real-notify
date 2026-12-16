@@ -5,6 +5,14 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.9.0 — 2026-12-16
+
+- **Neue Option „In MRs, die ich reviewe: auf die Review-Anfrage warten“**
+  (Standard aus): Pushes und Kommentare des MR-Autors bleiben still, auch
+  Antworten in deinen Threads, bis er dich (erneut) um ein Review bittet —
+  das kommt wie bisher als To-do. Erwähnungen, „Ready“, Merge/Close und Kommentare
+  anderer Reviewer kommen weiter. Eigene MRs sind nicht betroffen.
+
 ## 0.8.0 — 2026-12-15
 
 - **Erinnerung an MRs, die niemand übernimmt:** einmal am Tag ab 8 Uhr (nicht

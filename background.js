@@ -544,13 +544,17 @@ async function pollNow() {
         page = Number(res.next) || 0;
       }
       const fresh = notes.filter((n) => it.noteId ? n.id > it.noteId : Date.parse(n.created_at) > sinceMs);
+      // „Erst bei Review-Anfrage“: in MRs, die du reviewst, schweigt der Autor,
+      // bis er dich (erneut) um ein Review bittet — das kommt als To-do.
+      const waitForAuthor = settings.reviewRequestOnly && kind === "mr" && x.author && x.author.id !== me.id
+        && (x.reviewers || []).some((r) => r.id === me.id);
       // Freigabe und Merge in derselben Abfrage: die Freigabe geht in der
       // Merge-Meldung auf („Merged by Anna · approved by Ben“).
       const comments = [];
       const system = [];
       const approvers = [];
       for (const n of fresh.sort((a, b) => a.id - b.id)) { // IDs steigen, Zeitstempel können gleich sein
-        if (!relevantNote(n, me)) continue;
+        if (!relevantNote(n, me) || (waitForAuthor && n.author.id === x.author.id)) continue;
         if (merged && n.system && /^approved this merge request/i.test(n.body || "")) approvers.push(n.author.name);
         else (n.system ? system : comments).push(n);
       }
@@ -868,6 +872,7 @@ async function saveSettings(input) {
       from: /^\d\d:\d\d$/.test(q.from) ? q.from : "19:00",
       to: /^\d\d:\d\d$/.test(q.to) ? q.to : "08:00"
     },
+    reviewRequestOnly: input.reviewRequestOnly != null ? !!input.reviewRequestOnly : !!old.reviewRequestOnly,
     importantLabels: cleanList(input.importantLabels || old.importantLabels, "name"),
     ignoreUsers: cleanList((input.ignoreUsers || old.ignoreUsers || []).map((u) => ({ name: String(u.name || "").replace(/^@/, "").toLowerCase(), on: u.on })), "name"),
     newMrs: {
@@ -960,6 +965,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         newMrs: Object.assign({ enabled: false, namespaces: [], ignoreLabels: [] }, settings.newMrs, { stale: staleOf(settings) }),
         staleHours: STALE_HOURS,
         ignoreUsers: settings.ignoreUsers || [],
+        reviewRequestOnly: !!settings.reviewRequestOnly,
         importantLabels: settings.importantLabels || [],
         quiet: settings.quiet || { enabled: false, from: "19:00", to: "08:00", weekend: false },
         muteUntil: s.muteUntil > Date.now() ? s.muteUntil : 0,

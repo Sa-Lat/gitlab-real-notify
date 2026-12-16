@@ -13,6 +13,7 @@ const quietOn = document.getElementById("quietOn");
 const quietFrom = document.getElementById("quietFrom");
 const quietTo = document.getElementById("quietTo");
 const quietWeekend = document.getElementById("quietWeekend");
+const reviewOnly = document.getElementById("reviewOnly");
 const staleOn = document.getElementById("staleOn");
 const staleHoursEl = document.getElementById("staleHours");
 const showStale = () => { document.getElementById("staleBox").hidden = !staleOn.checked; };
@@ -225,6 +226,7 @@ async function load() {
   quietFrom.value = status.quiet.from;
   quietTo.value = status.quiet.to;
   quietWeekend.checked = !!status.quiet.weekend;
+  reviewOnly.checked = !!status.reviewRequestOnly;
   showQuiet();
   staleHours = status.staleHours;
   staleOn.checked = !!status.newMrs.stale.enabled;
@@ -282,6 +284,7 @@ saveBtn.addEventListener("click", async () => {
   const res = await chrome.runtime.sendMessage({
     type: "save",
     settings: { url, token: tokenEl.value, interval: Number(intervalEl.value), lang: langEl.value, ignoreUsers, importantLabels,
+      reviewRequestOnly: reviewOnly.checked,
       quiet: { enabled: quietOn.checked, from: quietFrom.value, to: quietTo.value, weekend: quietWeekend.checked },
       newMrs: { enabled: mrOn.checked, namespaces, ignoreLabels,
         stale: { enabled: staleOn.checked, hours: Number(staleHoursEl.value) } } }

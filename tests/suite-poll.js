@@ -846,3 +846,36 @@ RN.suite("Eine Systemmeldung pro MR", async (t) => {
   t.eq(h.notes["g:" + mr].message, "Anna bittet um dein Review\nCarla: zwei\nand 1 more", "To-do steht vorn, auch wenn es das älteste ist");
   h.dispose();
 });
+
+RN.suite("Erst bei Review-Anfrage · Autor schweigt in MRs, die du reviewst", async (t) => {
+  const h = await RN.loadBackground();
+  const ben = { id: 3, username: "ben", name: "Ben" };
+  h.gl.mrs.push(mr(h, 5, { reviewers: [h.me], reviewer_ids: [h.me.id] }));
+  await h.warm();
+  const step = async (notes) => {
+    h.advance(60000);
+    for (const k of Object.keys(h.notes)) delete h.notes[k];
+    h.gl.mrs[0].updated_at = h.iso();
+    h.gl.notes["mr:10:5"] = (h.gl.notes["mr:10:5"] || []).concat(notes);
+    await h.api.poll();
+    return shown(h);
+  };
+
+  t.eq((await step([note(h, 10, h.other, "Zwischenstand")])).length, 1, "Aus: jeder Kommentar des Autors meldet sich");
+
+  h.state.settings.reviewRequestOnly = true;
+  t.eq((await step([note(h, 11, h.other, "noch was"), note(h, 12, h.other, "added 2 commits", { system: true })])).length, 0,
+    "An: Kommentare und Pushes des Autors bleiben still");
+  t.eq((await step([note(h, 13, ben, "Sieht gut aus")])).length, 1, "Andere Reviewer kommen weiter");
+  t.eq(h.state.history[0].message, "Ben: Sieht gut aus", "mit ihrem Kommentar");
+
+  h.gl.todos.push({ id: 50, action_name: "review_requested", target_type: "MergeRequest",
+    target: { iid: 5, title: "MR 5" }, project: { id: 10 }, author: h.other, created_at: h.iso() });
+  const asked = await step([note(h, 14, h.other, "requested review from @max", { system: true })]);
+  t.eq(asked.length, 1, "Review-Anfrage kommt (als To-do)");
+  t.ok(h.state.history[0].todo, "und zwar als To-do");
+
+  h.gl.mrs[0].author = h.me;
+  t.eq((await step([note(h, 15, h.other, "Frage an dich")])).length, 1, "Eigene MRs: unverändert");
+  h.dispose();
+});
