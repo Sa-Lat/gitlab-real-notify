@@ -5,6 +5,20 @@ anheben: größere neue Funktion → Minor (0.**x**.0), Fehlerbehebung oder
 kleine Ergänzung wie ein Link → Patch (0.x.**y**). Danach
 `python firefox.py` neu laufen lassen.
 
+## 0.11.1 — 2026-12-16
+
+- Popup ruhiger: die Glocke zum Stummschalten erscheint nur beim Überfahren
+  eines Eintrags oder mit Tastaturfokus, klein wie das ×; die Titel haben
+  wieder ihre volle Breite.
+- Offene To-dos stehen jetzt als „3 To-dos“ im Fuß neben „MR-Liste“ statt
+  als rosa Fläche oben, die wie eine Fehlermeldung aussah.
+- Pink nur noch für „du bist dran“: der Punkt für ungelesen ist neutral, der
+  Aktualisieren-Knopf hat wie die Glocke nur einen Umriss (Pink nur, solange
+  geprüft wird); beide Kopfknöpfe 28 px groß.
+- Produktname im Kopf in normaler Schreibweise statt gesperrter Großbuchstaben
+  (Popup und Einstellungen).
+- README-Screenshots von Popup und Einstellungen neu.
+
 ## 0.11.0 — 2026-12-16
 
 - **Bereit zum Mergen:** eine Meldung, sobald dein eigener MR gemergt werden

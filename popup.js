@@ -92,7 +92,7 @@ function render(status) {
   mrLink.hidden = document.getElementById("mrSep").hidden = !base;
   if (base) mrLink.href = base + "/dashboard/merge_requests";
   const todos = document.getElementById("todos");
-  todos.hidden = !base || !status.todoCount;
+  todos.hidden = document.getElementById("todosSep").hidden = !base || !status.todoCount;
   if (base) todos.href = base + "/dashboard/todos";
   todos.textContent = t("openTodos", { n: status.todoCount >= 500 ? "500+" : status.todoCount });
 

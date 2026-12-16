@@ -85,9 +85,6 @@ as “!” on the icon and as a message in the popup.
 
 ## The popup
 
-- **Open to-dos:** on top, “3 open to-dos in GitLab”, a link to your GitLab
-  to-do list. It counts what is still pending in GitLab, so it stays after you
-  clicked a notification away, until you mark the to-do done there.
 - **One entry per MR or issue** (up to 200 notifications), newest first: the
   title once, below it at most two events and “and N more”. An MR with a
   single event stays one plain row. MRs waiting for
@@ -103,7 +100,7 @@ as “!” on the icon and as a message in the popup.
   come first.
 - **Click** the title or an event to open it in GitLab; the whole MR leaves
   the list. **×** removes it without opening. The **crossed-out bell** next to
-  it mutes that MR or issue for good: no more activity or reminders, to-dos
+  it (shown on hover or keyboard focus) mutes that MR or issue for good: no more activity or reminders, to-dos
   still come. Muted ones are listed in the settings, where you can unmute them.
 - **Open all** opens every notification in a background tab, one per MR or
   issue, and takes them off the list.
@@ -112,11 +109,13 @@ as “!” on the icon and as a message in the popup.
   replied to, and new MRs and reminders whose MR now has a reviewer.
 - **Clear all** empties the list.
 - **Bell** mutes pop-ups for an hour (crossed out while quiet); **↻** checks
-  right away. The footer links to your MR list in GitLab and to the settings.
+  right away. The footer links to your open **to-dos** in GitLab (“3 to-dos”,
+  they stay until you mark them done there, even after you clicked the
+  notification away), your MR list and the settings.
 
 ## Settings
 
-<img src=".github/screenshots/settings.png" alt="Settings page with URL, token, interval, language, quiet time, important labels, bot users, new-MR options and the reminder for MRs nobody picks up" width="720">
+<img src=".github/screenshots/settings.png" alt="Settings page with URL, token, interval, language, quiet time, waiting for the review request, important labels, bot users, new-MR options and the reminder for MRs nobody picks up" width="720">
 
 - **GitLab URL** and **token**: a personal access token of your own account
   with scope `read_api`. The settings link straight to creating one.

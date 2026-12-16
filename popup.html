@@ -14,26 +14,26 @@
   }
 
   .head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  .head .eyebrow { flex: 1; font-size: 12px; letter-spacing: 0.16em; font-weight: 700; } /* bewusst klein: Marke, kein Lesetext */
+  .head .eyebrow { flex: 1; font-size: 14px; font-weight: 600; } /* Marke, leise; kein Lesetext */
+  /* Beide Kopfknöpfe gleich und leise: Pink gehört in der Liste dem, was auf dich wartet. */
   #check, #mute {
-    width: 24px; height: 24px; padding: 0; /* so hoch wie die .mark-Plakette links */
+    width: 28px; height: 28px; padding: 0;
     display: flex; align-items: center; justify-content: center;
-  }
-  #check svg, #mute svg { width: 13px; height: 13px; display: block; }
-  /* Glocke: Nebenknopf ohne Füllung, damit „Jetzt prüfen“ die einzige Pille
-     bleibt. Durchgestrichen und hervorgehoben, solange still ist. */
-  #mute {
     border: 1px solid var(--line); border-radius: 999px;
     background: transparent; color: var(--muted); cursor: pointer;
   }
-  #mute:hover { color: var(--accent-ink); background: var(--hover); }
-  #mute:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  #check svg, #mute svg { width: 14px; height: 14px; display: block; }
+  #check:hover, #mute:hover { color: var(--accent-ink); background: var(--hover); }
+  #check:focus-visible, #mute:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  /* Glocke: durchgestrichen und hervorgehoben, solange still ist. */
   #mute .slash { display: none; }
   #mute.quiet { color: var(--ink); background: var(--tally-bg); border-color: var(--accent-ink); }
   #mute.quiet .slash { display: inline; }
   #mute[hidden] { display: none; }
   /* Dreht sich, solange geprüft wird (busy); ohne Token nur ausgegraut (disabled). */
+  #check.busy { color: var(--accent-ink); border-color: var(--accent-ink); }
   #check.busy svg { animation: spin 0.8s linear infinite; }
+  #check:disabled:not(.busy) { opacity: 0.5; }
   #check:disabled:not(.busy) { cursor: not-allowed; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #check.busy svg { animation: none; } }
@@ -59,11 +59,11 @@
   /* Ungelesen: Punkt in Akzentfarbe plus fetter Titel, nicht nur Farbe. */
   a.event.unread::before {
     content: ""; position: absolute; left: 2px; top: 15px;
-    width: 6px; height: 6px; border-radius: 50%; background: var(--accent-ink); /* 4,6:1, --accent war 2,8:1 */
+    width: 6px; height: 6px; border-radius: 50%; background: var(--ink); /* neutral: Pink heißt „du bist dran“, nicht „neu“ */
   }
   a.event.unread .title { font-weight: 700; color: var(--ink); }
   /* Gelesene etwas zurücknehmen — im Dunkelmodus wirkt 400 sonst fast wie fett. */
-  .title { padding-right: 56px; font-size: 15px; line-height: 1.35; color: var(--label);
+  .title { padding-right: 28px; font-size: 15px; line-height: 1.35; color: var(--label);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Genau eine Zeile: Labels, die nicht mehr passen, brechen in eine zweite
      Zeile um, die abgeschnitten ist — sie fehlen ganz statt halb. Alle stehen im Tooltip. */
@@ -121,17 +121,12 @@
   .row:hover button.x { color: var(--muted); }
   button.x:hover { color: var(--accent-ink); background: var(--hover); }
   button.x:focus-visible { outline: 3px solid var(--mint); outline-offset: -3px; }
-  /* Stummschalten: links neben dem ×, gleiche Zurückhaltung. */
-  button.x.hush { right: 28px; padding: 5px; }
-  button.x.hush svg { width: 18px; height: 18px; display: block; }
-
-  /* Offene To-dos in GitLab: die Arbeitsliste, die nach einem Klick nicht verschwindet. */
-  a.todos {
-    display: block; margin-bottom: 8px; padding: 6px 12px; border-radius: 10px;
-    background: var(--tally-bg); color: var(--accent-ink); font-size: 14px; font-weight: 600; text-decoration: none;
-  }
-  a.todos:hover { text-decoration: underline; }
-  a.todos:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+  /* Stummschalten: selten gebraucht, also erst bei Hover oder Fokus der Zeile
+     sichtbar (per Tastatur erreichbar); dann rückt der Titel dafür ein. */
+  button.x.hush { right: 28px; padding: 7px; opacity: 0; }
+  button.x.hush svg { width: 14px; height: 14px; display: block; }
+  #list > li:hover button.x.hush, #list > li:focus-within button.x.hush { opacity: 1; }
+  #list > li:hover .title, #list > li:focus-within .title { padding-right: 56px; }
 
   button.link {
     border: none; background: none; padding: 0; cursor: pointer;
@@ -171,7 +166,7 @@
         <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /><path class="slash" d="M4 4l16 16" />
       </svg>
     </button>
-    <button class="pill" id="check" title="Check now" aria-label="Check now" data-i18n-title="checkNow" data-i18n-aria="checkNow">
+    <button type="button" id="check" title="Check now" aria-label="Check now" data-i18n-title="checkNow" data-i18n-aria="checkNow">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" />
       </svg>
@@ -179,7 +174,6 @@
   </div>
 
   <p class="error" id="error" hidden role="alert"></p>
-  <a class="todos" id="todos" href="#" target="_blank" rel="noopener" hidden></a>
   <ul id="list"></ul>
   <p class="empty" id="empty" hidden data-i18n="nothingNew">Nothing new yet</p>
 
@@ -191,7 +185,7 @@
 
   <div class="foot">
     <span id="last"></span>
-    <span><a id="mrLink" href="#" target="_blank" rel="noopener" hidden data-i18n="mrList">MR list</a><span id="mrSep" hidden> · </span><a href="#" id="optionsLink" data-i18n="settings">Settings</a></span>
+    <span><a id="todos" href="#" target="_blank" rel="noopener" hidden data-i18n-title="openTodosHint"></a><span id="todosSep" hidden> · </span><a id="mrLink" href="#" target="_blank" rel="noopener" hidden data-i18n="mrList">MR list</a><span id="mrSep" hidden> · </span><a href="#" id="optionsLink" data-i18n="settings">Settings</a></span>
   </div>
 
   <script src="i18n.js"></script>

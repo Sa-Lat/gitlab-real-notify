@@ -123,10 +123,9 @@
 .pill:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 .pill:disabled { opacity: 0.55; cursor: progress; transform: none; }
 
+/* Produktname, leise neben dem Zeichen — in normaler Schreibweise. */
 .eyebrow {
   font-size: 14px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
   color: var(--muted);
   font-weight: 600;
 }
